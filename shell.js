@@ -182,7 +182,38 @@ async function entrar(u){
   const pedido=SH.admin?LS.get('cm-alvo'):null;
   if(pedido&&pedido!==u.uid){try{const s=await SH.fs.collection('contas').doc(pedido).get();if(s.exists){alvo=pedido;SH.alvoPerfil=s.data()}else LS.set('cm-alvo',null)}catch(e){LS.set('cm-alvo',null)}}
   SH.alvo=alvo;abrirApp();
+  setTimeout(async()=>{await migrarLocal();backupAutomatico()},4000);
 }
+/* Dados que versões antigas do app gravaram só neste navegador (quando o Firebase demorava a responder).
+   Mostra o que não está no Firebase e oferece enviar; depois tira do navegador. */
+const LS_ANTIGOS=[
+  {k:'caixa-mensal-v1',ler:d=>({itens:d.itens,meses:d.meses,transf:d.transf}),cfg:d=>d.config?['config',d.config]:null},
+  {k:'chave-mestra-v1',ler:d=>Object.fromEntries(Object.entries(d.data||{}).map(([c,o])=>['cm_'+c,o])),cfg:d=>d.config?['cm_config',d.config]:null}];
+async function migrarLocal(){
+  if(SH.alvo!==SH.user.uid)return;
+  const base=baseRef(),ops=[];
+  for(const a of LS_ANTIGOS){let d;try{d=JSON.parse(LS.get(a.k)||'null')}catch(e){d=null}if(!d)continue;
+    try{
+      const cols=a.ler(d)||{};
+      for(const [c,o] of Object.entries(cols)){if(!COLS.includes(c)||!o||typeof o!=='object')continue;
+        const ids=Object.keys(o).filter(idOk);if(!ids.length)continue;
+        const tem=new Set((await base.collection(c).get()).docs.map(x=>x.id));
+        ids.filter(id=>!tem.has(id)&&o[id]&&typeof o[id]==='object').forEach(id=>ops.push([c,id,o[id]]))}
+      const cf=a.cfg(d);if(cf&&cf[1]&&typeof cf[1]==='object'&&!(await base.collection(cf[0]).doc('geral').get()).exists)ops.push([cf[0],'geral',cf[1]]);
+    }catch(e){console.warn('migrar',e);return}
+  }
+  const tirar=()=>LS_ANTIGOS.forEach(a=>LS.set(a.k,null));
+  if(!ops.length){tirar();return}
+  const ok=await choose('Enviar dados deste aparelho para o Firebase?','Encontrei '+ops.length+' registro(s) guardados só neste navegador, que ainda não estão no Firebase. Enviando, eles passam a valer em todos os aparelhos.',[{label:'Enviar para o Firebase',value:1}]);
+  if(!ok)return;
+  try{for(let i=0;i<ops.length;i+=400){const b=SH.fs.batch();ops.slice(i,i+400).forEach(([c,id,d])=>b.set(base.collection(c).doc(id),d));await b.commit()}
+    tirar();toast(ops.length+' registro(s) enviados para o Firebase.')}
+  catch(e){console.error(e);toast('Não foi possível enviar agora ('+(e&&e.code||'erro')+'). Vou perguntar de novo na próxima vez.')}
+}
+/* Aviso de conexão: sem internet as mudanças esperam e vão para o Firebase quando a conexão volta. */
+window.addEventListener('offline',()=>{if(SH.started)toast('Sem internet. O que você mudar será enviado ao Firebase quando a conexão voltar — não feche o site até lá.')});
+window.addEventListener('online',async()=>{if(!SH.started||!SH.fs)return;try{await SH.fs.waitForPendingWrites();toast('Conexão de volta: tudo salvo no Firebase.')}catch(e){}});
+window.addEventListener('beforeunload',e=>{if(SH.started&&!navigator.onLine){e.preventDefault();e.returnValue=''}});
 function abrirApp(){
   const u=SH.user,outro=SH.alvo!==u.uid;
   $('#auth').hidden=true;$('#appWrap').hidden=false;
@@ -207,21 +238,18 @@ function contaModal(){
   <div class="body">
     ${SH.alvo!==u.uid?`<div class="warnbox" style="margin:0!important">Aberta agora: <b>${esc(nomeAlvo())}</b>. O backup e a importação usam esta conta.</div>`:''}
     <div class="acts">
-      <button class="btn" data-a="exportar">Baixar backup (.json)</button>
-      <label class="btn upl">Importar backup<input type="file" accept=".json,application/json" data-a="importar" aria-label="Importar backup"></label>
       <button class="btn" data-a="senha">Trocar senha</button>
       <button class="btn danger" data-a="sair">Sair</button>
     </div>
-    <div class="meta">O backup guarda tudo desta conta (aluguéis, caixa, fotos) num arquivo. Guarde de vez em quando no computador ou no Drive.</div>
     ${u.emailVerified?'':`<div class="meta">Seu e-mail ainda não foi confirmado. <button type="button" class="link" data-a="verif">Reenviar confirmação</button></div>`}
   </div>
+  <h3 style="padding-top:8px">Backups no Firebase</h3>
+  <div class="body" data-bkpainel></div>
   ${SH.admin?`<h3 style="padding-top:8px">Contas</h3><p>Libere quem pode usar o app e abra a conta de cada pessoa para acompanhar os aluguéis dela.</p><div class="body" id="contasList"><div class="meta">Carregando…</div></div>`:''}
   <div class="sheet-f"><button class="btn" data-x>Fechar</button></div>`,(el,close)=>{
     el.querySelector('[data-x]').onclick=close;
-    el.addEventListener('change',e=>{const f=e.target.closest('[data-a="importar"]');if(f&&f.files&&f.files[0]){const file=f.files[0];f.value='';close();importar(file)}});
     el.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b||b.tagName==='INPUT')return;const a=b.dataset.a;
-      if(a==='exportar'){close();exportar()}
-      else if(a==='senha'){try{await SH.auth.sendPasswordResetEmail(u.email);toast('Enviamos um link para '+u.email+' para trocar a senha.')}catch(err){toast(errMsg(err))}}
+      if(a==='senha'){try{await SH.auth.sendPasswordResetEmail(u.email);toast('Enviamos um link para '+u.email+' para trocar a senha.')}catch(err){toast(errMsg(err))}}
       else if(a==='sair'){close();sair()}
       else if(a==='verif'){try{await u.sendEmailVerification();toast('E-mail de confirmação enviado.')}catch(err){toast(errMsg(err))}}
       else if(a==='abrir'){close();trocarConta(b.dataset.uid)}
@@ -229,6 +257,7 @@ function contaModal(){
       else if(a==='bloquear'){const ok=await choose('Bloquear o acesso?','A pessoa não consegue mais abrir o app até você liberar de novo. Os dados dela continuam guardados.',[{label:'Bloquear acesso',value:1,danger:true}]);
         if(!ok){contaModal();return}try{await SH.fs.collection('acesso').doc(b.dataset.uid).delete();toast('Acesso bloqueado.')}catch(err){toast('Não foi possível bloquear.')}contaModal()}
     });
+    painelBackup(el.querySelector('[data-bkpainel]'),close);
     if(SH.admin)listarContas(el);
   });
 }
@@ -247,6 +276,111 @@ async function listarContas(el){
     box.insertAdjacentHTML('beforeend',`<div class="meta" style="margin-top:8px">Para um amigo usar: mande o link do site, ele clica em “Criar conta” e aparece aqui para você liberar.</div>`);
   }catch(err){box.innerHTML=`<div class="aerr">Não consegui carregar as contas (${esc(err&&err.code||'erro')}).</div>`}
 }
+/* ---------- backups guardados no próprio Firebase ----------
+   contas/{uid}/backups/{id}: resumo (data, tipo, quantos registros, fotos usadas)
+   contas/{uid}/backups/{id}/partes/{n}: o conteúdo (JSON) em pedaços.
+   As fotos e vídeos já ficam no Firebase (coleção midia); o backup guarda a lista delas
+   e elas não são apagadas enquanto algum backup ou registro usar. */
+const MAX_AUTO=15,DIA=24*3600*1000;
+const bkRef=()=>baseRef().collection('backups');
+async function coletar(base){
+  const colecoes={};
+  for(const c of COLS){const s=await base.collection(c).get();if(s.size){colecoes[c]={};s.docs.forEach(d=>colecoes[c][d.id]=d.data())}}
+  const midia=(await base.collection('midia').get()).docs.map(d=>d.id);
+  return {colecoes,midia};
+}
+const contar=col=>Object.values(col).reduce((s,o)=>s+Object.keys(o).length,0);
+async function criarBackup(tipo,nota){
+  const base=baseRef(),{colecoes,midia}=await coletar(base);
+  const txt=JSON.stringify({app:'chave-mestra',versao:2,exportadoEm:new Date().toISOString(),colecoes});
+  const ref=base.collection('backups').doc(new Date().toISOString().replace(/[:.]/g,'-')+'-'+hexId().slice(0,6));
+  const n=Math.max(1,Math.ceil(txt.length/PARTE));
+  for(let i=0;i<n;i++)await ref.collection('partes').doc(String(i)).set({d:txt.slice(i*PARTE,(i+1)*PARTE)});
+  const meta={criadoEm:new Date().toISOString(),tipo:tipo||'manual',nota:nota||'',registros:contar(colecoes),tam:txt.length,partes:n,midia,por:SH.user.email||''};
+  await ref.set(meta);
+  if(meta.tipo==='auto')podarAuto().catch(e=>console.warn('podar',e));
+  return meta;
+}
+async function lerBackups(){return (await bkRef().get()).docs.map(d=>({id:d.id,...d.data()})).filter(b=>b.criadoEm).sort((a,b)=>b.criadoEm.localeCompare(a.criadoEm))}
+async function apagarDoc(ref){const ps=await ref.collection('partes').get();for(const p of ps.docs)await p.ref.delete();await ref.delete()}
+async function apagarBackup(id,semLimpeza){await apagarDoc(bkRef().doc(id));if(!semLimpeza)limparMidiaOrfa().catch(e=>console.warn('orfas',e))}
+async function podarAuto(){
+  const autos=(await lerBackups()).filter(b=>b.tipo==='auto');
+  for(const b of autos.slice(MAX_AUTO))await apagarBackup(b.id,true);
+  if(autos.length>MAX_AUTO)await limparMidiaOrfa();
+}
+/* Apaga do Firebase fotos/vídeos que nenhum registro e nenhum backup usa mais (com mais de 1 hora, para não pegar envio em andamento). */
+async function limparMidiaOrfa(){
+  const base=baseRef(),ms=await base.collection('midia').get();if(!ms.size)return 0;
+  const usados=new Set();(await lerBackups()).forEach(b=>(b.midia||[]).forEach(id=>usados.add(id)));
+  let atual='';for(const c of COLS){const s=await base.collection(c).get();atual+=JSON.stringify(s.docs.map(d=>d.data()))}
+  const limite=Date.now()-3600*1000;let n=0;
+  for(const d of ms.docs){const m=d.data()||{};if(usados.has(d.id)||atual.includes(d.id)||!m.criadoEm||Date.parse(m.criadoEm)>limite)continue;
+    try{await apagarDoc(d.ref);cacheM.delete(d.id);n++}catch(e){}}
+  return n;
+}
+async function lerConteudo(id){
+  const ref=bkRef().doc(id),m=await ref.get();if(!m.exists)return null;
+  const ps=await ref.collection('partes').get();
+  return JSON.parse(ps.docs.slice().sort((a,b)=>+a.id-+b.id).map(x=>x.data().d||'').join(''));
+}
+async function backupAutomatico(){
+  try{const l=await lerBackups();const ult=l.find(b=>b.tipo==='auto');
+    if(!ult||Date.now()-Date.parse(ult.criadoEm)>DIA)await criarBackup('auto');}
+  catch(e){console.warn('backup automático',e)}
+}
+/* Painel de backup: usado em Minha conta e na aba Configurações. depois(): fecha a janela, se houver. */
+function painelBackup(box,depois){
+  if(!box)return;
+  const reabrir=()=>{if(depois){depois();contaModal()}else painelBackup(box)};
+  box.innerHTML=`<p class="meta" style="margin:0 0 8px">Tudo o que você cadastra é gravado no Firebase. Além disso, o app guarda sozinho um backup por dia no Firebase (os ${MAX_AUTO} mais recentes) e você pode fazer um agora quando quiser.${SH.alvo!==SH.user.uid?' <b>Conta aberta: '+esc(nomeAlvo())+'.</b>':''}</p>
+    <div class="acts"><button class="btn primary" type="button" data-bk="novo">Fazer backup agora</button></div>
+    <div data-bklist style="margin-top:8px"><div class="meta">Carregando backups…</div></div>
+    <details style="margin-top:8px"><summary class="meta" style="cursor:pointer">Cópia em arquivo (opcional)</summary>
+      <div class="acts" style="margin-top:8px">
+        <button class="btn" type="button" data-bk="exportar">Baixar cópia (.json)</button>
+        <label class="btn upl">Importar arquivo<input type="file" accept=".json,application/json" data-bk="importar" aria-label="Importar backup de arquivo"></label>
+      </div>
+      <div class="meta">Só se quiser uma cópia fora do Firebase, ou para trazer um backup baixado antes.</div>
+    </details>`;
+  const lista=box.querySelector('[data-bklist]');
+  const carregar=async()=>{try{const l=await lerBackups();
+    lista.innerHTML=l.length?`<ul class="plist contas">${l.map(b=>`<li><div style="min-width:0"><b>${esc(new Date(b.criadoEm).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}))}</b> <span class="badge ${b.tipo==='auto'?'':'info'}">${b.tipo==='auto'?'automático':'manual'}</span>
+      <div class="meta">${esc(b.registros||0)} registros${(b.midia||[]).length?' · '+b.midia.length+' fotos/arquivos':''}${b.nota?' · '+esc(b.nota):''}</div></div>
+      <div class="tools"><button class="btn sm" type="button" data-bk="rest" data-id="${esc(b.id)}">Restaurar</button><button class="btn sm danger" type="button" data-bk="del" data-id="${esc(b.id)}">Apagar</button></div></li>`).join('')}</ul>`
+      :'<div class="meta">Nenhum backup ainda. O primeiro é feito sozinho ao abrir o app, ou clique em “Fazer backup agora”.</div>';
+  }catch(err){lista.innerHTML=`<div class="aerr">Não consegui carregar os backups (${esc(err&&err.code||'erro')}).</div>`}};
+  box.onchange=e=>{const f=e.target.closest('[data-bk="importar"]');if(f&&f.files&&f.files[0]){const file=f.files[0];f.value='';if(depois)depois();importar(file).then(()=>{if(!depois)painelBackup(box)})}};
+  box.onclick=async e=>{const b=e.target.closest('button[data-bk]');if(!b)return;const a=b.dataset.bk;
+    if(a==='novo'){b.disabled=true;toast('Fazendo backup no Firebase…');try{const r=await criarBackup('manual');toast('Backup salvo no Firebase: '+r.registros+' registros.')}catch(err){console.error(err);toast('Não foi possível fazer o backup ('+(err&&err.code||'erro')+').')}b.disabled=false;carregar()}
+    else if(a==='exportar'){if(depois)depois();exportar()}
+    else if(a==='rest'){if(depois)depois();await restaurarBackup(b.dataset.id);if(!depois)painelBackup(box)}
+    else if(a==='del'){const ok=await choose('Apagar este backup?','Ele sai do Firebase e não dá para recuperar. Os dados atuais não mudam.',[{label:'Apagar backup',value:1,danger:true}]);
+      if(ok){try{await apagarBackup(b.dataset.id);toast('Backup apagado.')}catch(err){toast('Não foi possível apagar ('+(err&&err.code||'erro')+').')}}reabrir()}
+  };
+  carregar();
+}
+async function gravarColecoes(colecoes){
+  const ops=[];for(const c of COLS){const o=colecoes&&colecoes[c];if(!o||typeof o!=='object')continue;for(const [id,d] of Object.entries(o))if(idOk(id)&&d&&typeof d==='object')ops.push([c,id,d])}
+  const base=baseRef();
+  for(let i=0;i<ops.length;i+=400){const b=SH.fs.batch();ops.slice(i,i+400).forEach(([c,id,d])=>b.set(base.collection(c).doc(id),d));await b.commit()}
+  return ops.length;
+}
+async function restaurarBackup(id){
+  const meta=(await lerBackups()).find(b=>b.id===id);if(!meta){toast('Backup não encontrado.');return}
+  const quando=new Date(meta.criadoEm).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+  const ok=await choose('Restaurar o backup de '+quando+'?',(meta.registros||0)+' registros voltam para '+nomeAlvo()+'. Registros com o mesmo código são substituídos pela versão do backup; os demais continuam. Antes, o app faz um backup do jeito que está agora.',[{label:'Restaurar agora',value:1}]);
+  if(!ok)return;
+  toast('Restaurando… não feche a página.');
+  try{
+    await criarBackup('manual','Antes de restaurar '+quando);
+    const j=await lerConteudo(id);if(!j)throw {code:'not-found'};
+    const n=await gravarColecoes(j.colecoes);
+    toast('Backup restaurado: '+n+' registros.');
+  }catch(err){console.error(err);toast('A restauração parou no meio ('+(err&&err.code||'erro')+'). Tente de novo — o que já entrou fica salvo.')}
+}
+window.CM_BACKUP={criar:criarBackup,limparMidiaOrfa,painel:box=>painelBackup(box)};
+
 async function exportar(){
   toast('Preparando o backup…');
   try{
@@ -272,6 +406,7 @@ async function importar(file){
   toast('Importando…');
   try{
     const base=baseRef();
+    await criarBackup('manual','Antes de importar arquivo');
     for(let i=0;i<ops.length;i+=400){const b=SH.fs.batch();ops.slice(i,i+400).forEach(([c,id,d])=>b.set(base.collection(c).doc(id),d));await b.commit()}
     for(const [id,m] of mids){await gravarMidia(base,id,m.b64,m.mime,m.tam);cacheM.delete(id)}
     toast('Backup importado: '+ops.length+' registros'+(mids.length?' e '+mids.length+' arquivos':'')+'.');

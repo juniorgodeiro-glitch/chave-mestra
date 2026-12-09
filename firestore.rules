@@ -30,7 +30,17 @@ service cloud.firestore {
 
       // Todos os dados da conta: aluguéis, caixa, fotos…
       match /{colecao}/{doc=**} {
-        allow read, write: if (dono(uid) && liberado()) || mestre();
+        allow read: if (dono(uid) && liberado()) || mestre();
+        allow write: if colecao != 'backups' && ((dono(uid) && liberado()) || mestre());
+      }
+
+      // Backups guardados no Firebase: podem ser criados, lidos e apagados,
+      // mas nunca alterados depois de prontos.
+      match /backups/{bid} {
+        allow read, create, delete: if (dono(uid) && liberado()) || mestre();
+        match /partes/{parte} {
+          allow read, create, delete: if (dono(uid) && liberado()) || mestre();
+        }
       }
     }
 

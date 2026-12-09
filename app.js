@@ -21,20 +21,20 @@ const parseMoney=s=>{s=String(s).trim().replace(/[R$\s]/g,'');if(s.includes(',')
 /* ---------- state + storage ---------- */
 const S={itens:{},meses:{},transf:{},config:{saldoInicial:0,mesInicial:null,exemplo:false},view:TODAY,tab:'mes',db:null,readonly:false,ready:false};
 const LSK='caixa-mensal-v1';
-function lsLoad(){try{const d=JSON.parse(localStorage.getItem(LSK)||'null');if(d){S.itens=d.itens||{};S.meses=d.meses||{};S.transf=d.transf||{};S.config=Object.assign(S.config,d.config||{})}}catch(e){}}
-function lsSave(){try{localStorage.setItem(LSK,JSON.stringify({itens:S.itens,meses:S.meses,transf:S.transf,config:S.config}))}catch(e){}}
+/* Os dados ficam só no Firebase (nada é gravado no navegador). */
+const semBanco=()=>toast('Sem ligação com o Firebase. Recarregue a página para salvar.');
 const chains={};
 function queue(path,fn){const p=(chains[path]||Promise.resolve()).then(fn,fn);chains[path]=p.catch(()=>{});return p}
 async function put(col,id,data){
   data=JSON.parse(JSON.stringify(data));
   if(col==='config')S.config=data;else S[col][id]=data;
   render();
-  if(!S.db){lsSave();return}
+  if(!S.db){semBanco();return}
   try{await queue(col+'/'+id,()=>S.db.doc(col+'/'+id).set(data))}catch(e){fail(e)}
 }
 async function del(col,id){
   delete S[col][id];render();
-  if(!S.db){lsSave();return}
+  if(!S.db){semBanco();return}
   try{await queue(col+'/'+id,()=>S.db.doc(col+'/'+id).delete())}catch(e){fail(e)}
 }
 function fail(e){
@@ -422,13 +422,10 @@ document.addEventListener('submit',async e=>{
 /* ---------- boot ---------- */
 try{const t=localStorage.getItem(LSK+'-tab');if(t)S.tab=t}catch(e){}
 function start(){S.ready=true;render()}
-let booted=false;
-const fallback=setTimeout(()=>{if(!booted){booted=true;lsLoad();start()}},10500);
 (async()=>{
   let db=null;try{db=window.claude&&window.claude.use?await window.claude.use('db'):null}catch(e){db=null}
-  if(booted)return;
-  if(!db){booted=true;clearTimeout(fallback);lsLoad();start();return}
-  booted=true;clearTimeout(fallback);S.db=db;
+  if(!db){start();return}
+  S.db=db;
   let got={itens:false,meses:false,transf:false,config:false};
   const maybe=()=>{if(got.itens&&got.meses&&got.transf&&got.config&&!S.ready)start();else render()};
   const err=e=>{if(e&&e.code==='revoked'){S.readonly=true;render()}};
@@ -438,7 +435,6 @@ const fallback=setTimeout(()=>{if(!booted){booted=true;lsLoad();start()}},10500)
   db.doc('config/geral').onSnapshot(s=>{if(s.exists)S.config=Object.assign({saldoInicial:0,mesInicial:null},JSON.parse(JSON.stringify(s.data())));got.config=true;maybe()},err);
   try{const u=await window.claude.use('user');if(u&&u.can){const w=await u.can('data.write');if(w===false){S.readonly=true;render()}}}catch(e){}
 })();
-if(!(window.claude&&window.claude.use)){booted=true;clearTimeout(fallback);lsLoad();start()}
 })();
 
 /* ===== Aluguéis ===== */
@@ -501,8 +497,8 @@ const LSK='chave-mestra-v1';
 try{const m=localStorage.getItem(LSK+'-mod');if(m)C.mod=m;const f=localStorage.getItem(LSK+'-fin');if(f)C.finTab=f}catch(e){}
 
 /* ---------- storage ---------- */
-function lsLoad(){try{const d=JSON.parse(localStorage.getItem(LSK)||'null');if(d){COLS.forEach(c=>C.data[c]=d.data&&d.data[c]||{});C.config={...DEF_CFG,...(d.config||{})}}}catch(e){}}
-function lsSave(){try{localStorage.setItem(LSK,JSON.stringify({data:C.data,config:C.config}))}catch(e){}}
+/* Os dados ficam só no Firebase (nada é gravado no navegador). */
+const semBanco=()=>toast('Sem ligação com o Firebase. Recarregue a página para salvar.');
 const chains={};
 function queue(p,fn){const r=(chains[p]||Promise.resolve()).then(fn,fn);chains[p]=r.catch(()=>{});return r}
 function fail(e){if(e&&e.code==='invalid_argument')toast('Você tem acesso só de leitura.');else if(e&&e.code==='quota_exceeded')toast('Limite de registros atingido. Exclua registros antigos.');else toast('Não foi possível salvar agora. Tente de novo.')}
@@ -510,13 +506,13 @@ async function put(c,id,data){
   data=JSON.parse(JSON.stringify(data));
   if(c==='config')C.config={...DEF_CFG,...data};else C.data[c][id]=data;
   render();
-  if(!C.db){lsSave();return}
+  if(!C.db){semBanco();return}
   const path=c==='config'?'cm_config/geral':'cm_'+c+'/'+id;
   try{await queue(path,()=>C.db.doc(path).set(data))}catch(e){fail(e)}
 }
 async function del(c,id){
   delete C.data[c][id];render();
-  if(!C.db){lsSave();return}
+  if(!C.db){semBanco();return}
   try{await queue('cm_'+c+'/'+id,()=>C.db.doc('cm_'+c+'/'+id).delete())}catch(e){fail(e)}
 }
 
@@ -1617,10 +1613,13 @@ const LIMPAR={
   caixa:{nome:'Caixa Mensal',cols:['itens','meses','transf'],desc:'Todas as receitas, despesas, transferências e meses arquivados do Caixa Mensal. O saldo inicial volta para zero.'}};
 const vendoOutraConta=()=>!!document.querySelector('[data-a="minha"]');
 const idsDe=nm=>new Promise(res=>{let un=null,ok=false;try{un=C.db.collection(nm).onSnapshot(s=>{if(ok)return;ok=true;res(s.docs.map(d=>d.id));setTimeout(()=>{try{un&&un()}catch(e){}},0)},()=>{if(!ok){ok=true;res([])}})}catch(e){res([])}});
+function backupCard(){
+  return `<div class="card" style="margin-top:18px" id="cfgBackup"><div class="card-h"><h2>Backup no Firebase</h2><span class="meta">todas as informações já gravadas</span></div>
+  <div style="padding:16px" id="cfgBackupBox">${window.CM_BACKUP?'<div class="meta">Carregando…</div>':'<div class="meta">O backup só funciona no site com login.</div>'}</div></div>`}
 function limparCard(){
   return `<div class="card" style="margin-top:18px;border-color:var(--neg,#b42318)" id="cfgLimpar"><div class="card-h"><h2>Apagar informações cadastradas</h2><span class="meta">não dá para desfazer</span></div>
   <div style="padding:16px;display:grid;gap:12px">
-  <div class="meta">Apaga tudo o que foi cadastrado. Cada parte é apagada separadamente: escolha Aluguéis ou Caixa Mensal. O site pede duas confirmações e a senha da sua conta (a mesma do login). <b>Antes, baixe as planilhas em “Planilhas” se quiser guardar uma cópia.</b></div>
+  <div class="meta">Apaga tudo o que foi cadastrado. Cada parte é apagada separadamente: escolha Aluguéis ou Caixa Mensal. O site pede duas confirmações e a senha da sua conta (a mesma do login). <b>Antes de apagar, o app faz sozinho um backup no Firebase — dá para voltar logo acima, em Backup no Firebase → Restaurar.</b></div>
   <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn danger" data-limpar="alugueis">Apagar dados de Aluguéis</button><button class="btn danger" data-limpar="caixa">Apagar dados do Caixa Mensal</button></div></div></div>`}
 function pedirSenha(nomeParte){return new Promise(res=>{let done=false;const fim=v=>{if(!done){done=true;res(v)}};
   const temFb=!!(window.firebase&&firebase.auth&&firebase.auth().currentUser);
@@ -1642,13 +1641,15 @@ async function limparTudo(qual){
   const ok1=await choose('Deletar todas as informações de '+L.nome+'?',L.desc,[{label:'Sim, quero deletar as informações de '+L.nome,value:1,danger:true}]);if(!ok1)return;
   const ok2=await choose('Tem certeza? Isso não pode ser desfeito.','Os dados de '+L.nome+' serão apagados de todos os aparelhos.'+(qual==='alugueis'?' O Caixa Mensal não é afetado.':' Os Aluguéis não são afetados.'),[{label:'Confirmar: apagar '+L.nome,value:1,danger:true}]);if(!ok2)return;
   if(!await pedirSenha(L.nome))return;
+  toast('Fazendo um backup no Firebase antes de apagar…');
+  if(window.CM_BACKUP){try{await window.CM_BACKUP.criar('manual','Antes de apagar '+L.nome)}catch(e){toast('Não consegui fazer o backup antes de apagar. Nada foi apagado.');return}}
   toast('Apagando dados de '+L.nome+'… não feche a página.');
   let n=0,falhas=0;
   for(const col of L.cols){const ids=await idsDe(col);for(const id of ids){try{await C.db.doc(col+'/'+id).delete();n++}catch(e){falhas++}}}
   if(qual==='caixa'){try{await C.db.doc('config/geral').set({saldoInicial:0,mesInicial:null,exemplo:false})}catch(e){falhas++}}
   if(qual==='alugueis'){COLS.forEach(c=>C.data[c]={});
-    try{if(window.firebase&&firebase.firestore&&firebase.auth().currentUser){const base=firebase.firestore().collection('contas').doc(firebase.auth().currentUser.uid);const ms=await base.collection('midia').get();
-      for(const d of ms.docs){try{const ps=await d.ref.collection('partes').get();for(const p of ps.docs)await p.ref.delete();await d.ref.delete();n++}catch(e){falhas++}}}}catch(e){falhas++}
+    /* Fotos e vídeos que nenhum backup usa saem do Firebase; os dos backups ficam até o backup ser apagado. */
+    if(window.CM_BACKUP){try{n+=await window.CM_BACKUP.limparMidiaOrfa()}catch(e){falhas++}}
     render()}
   toast(falhas?`Apagados ${n} registro(s) de ${L.nome}. ${falhas} não puderam ser apagados; tente de novo.`:`Pronto: os dados de ${L.nome} foram apagados (${n} registro(s)).`);
 }
@@ -1672,8 +1673,9 @@ function renderConfig(){
   <textarea id="mdTxt" class="mdtxt" aria-label="Texto do modelo ${mt+1}">${esc(md(mt).texto)}</textarea>
   <details><summary class="meta" style="cursor:pointer">Campos disponíveis</summary><div class="chips">${CAMPOS.map(([k,l])=>`<button type="button" class="chip" data-ins="{{${k}}}" title="Inserir no texto">{{${esc(k)}}} <span>${esc(l)}</span></button>`).join('')}</div></details>
   <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px"><button class="btn" id="mdReset">Restaurar texto padrão deste modelo</button><span style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn" id="mdPrev">${ICON.print} Pré-visualizar impressão (PDF)</button><button class="btn primary" id="mdSave">Salvar modelo ${mt+1}</button></span></div>
-  <div class="meta">Os modelos padrão (residencial, comercial e temporada) são bases gerais conforme a Lei do Inquilinato. Vale revisar com um advogado antes de usar.</div></div></div>${limparCard()}`;
+  <div class="meta">Os modelos padrão (residencial, comercial e temporada) são bases gerais conforme a Lei do Inquilinato. Vale revisar com um advogado antes de usar.</div></div></div>${backupCard()}${limparCard()}`;
   $('#cmMain').querySelectorAll('[data-limpar]').forEach(b=>b.onclick=()=>limparTudo(b.dataset.limpar));
+  if(window.CM_BACKUP){const bx=$('#cfgBackupBox');if(bx)window.CM_BACKUP.painel(bx)}
   $('#cfgf').addEventListener('submit',async e=>{e.preventDefault();const o=readFields($('#cfgf'),CFGF,'cfg-');const err=checkFields(o,CFGF);if(err){$('#cfgerr').textContent=err;return}await put('config','geral',{...C.config,...o});toast('Configurações salvas.')});
   const pnSet=ids=>$('#cmMain').querySelectorAll('[data-pn]').forEach(b=>b.checked=ids.includes(b.dataset.pn));
   $('#pnAll').onclick=()=>pnSet(WIDGETS.map(w=>w.id));$('#pnDef').onclick=()=>pnSet(W_DEF);
@@ -1906,7 +1908,7 @@ function relClick(t){const r=t.dataset.rel;
 /* ---------- boot ---------- */
 (async()=>{
   let db=null;try{db=window.claude&&window.claude.use?await window.claude.use('db'):null}catch(e){db=null}
-  if(!db){lsLoad();C.ready=true;render();return}
+  if(!db){C.ready=true;render();return}
   C.db=db;const got=new Set();const need=COLS.length+1;
   const arrive=k=>{got.add(k);if(!C.ready&&got.size>=need)C.ready=true;render()};
   const copy=d=>JSON.parse(JSON.stringify(d.data()));
