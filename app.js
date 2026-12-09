@@ -22,7 +22,7 @@ const parseMoney=s=>{s=String(s).trim().replace(/[R$\s]/g,'');if(s.includes(',')
 const S={itens:{},meses:{},transf:{},config:{saldoInicial:0,mesInicial:null,exemplo:false},view:TODAY,tab:'mes',db:null,readonly:false,ready:false};
 const LSK='caixa-mensal-v1';
 /* Os dados ficam só no Firebase (nada é gravado no navegador). */
-const semBanco=()=>toast('Sem ligação com o Firebase. Recarregue a página para salvar.');
+const semBanco=()=>toast('Sem conexão com o servidor. Recarregue a página para salvar.');
 const chains={};
 function queue(path,fn){const p=(chains[path]||Promise.resolve()).then(fn,fn);chains[path]=p.catch(()=>{});return p}
 async function put(col,id,data){
@@ -498,7 +498,7 @@ try{const m=localStorage.getItem(LSK+'-mod');if(m)C.mod=m;const f=localStorage.g
 
 /* ---------- storage ---------- */
 /* Os dados ficam só no Firebase (nada é gravado no navegador). */
-const semBanco=()=>toast('Sem ligação com o Firebase. Recarregue a página para salvar.');
+const semBanco=()=>toast('Sem conexão com o servidor. Recarregue a página para salvar.');
 const chains={};
 function queue(p,fn){const r=(chains[p]||Promise.resolve()).then(fn,fn);chains[p]=r.catch(()=>{});return r}
 function fail(e){if(e&&e.code==='invalid_argument')toast('Você tem acesso só de leitura.');else if(e&&e.code==='quota_exceeded')toast('Limite de registros atingido. Exclua registros antigos.');else toast('Não foi possível salvar agora. Tente de novo.')}
@@ -1614,12 +1614,12 @@ const LIMPAR={
 const vendoOutraConta=()=>!!document.querySelector('[data-a="minha"]');
 const idsDe=nm=>new Promise(res=>{let un=null,ok=false;try{un=C.db.collection(nm).onSnapshot(s=>{if(ok)return;ok=true;res(s.docs.map(d=>d.id));setTimeout(()=>{try{un&&un()}catch(e){}},0)},()=>{if(!ok){ok=true;res([])}})}catch(e){res([])}});
 function backupCard(){
-  return `<div class="card" style="margin-top:18px" id="cfgBackup"><div class="card-h"><h2>Backup no Firebase</h2><span class="meta">todas as informações já gravadas</span></div>
+  return `<div class="card" style="margin-top:18px" id="cfgBackup"><div class="card-h"><h2>Backup</h2><span class="meta">todas as informações já gravadas</span></div>
   <div style="padding:16px" id="cfgBackupBox">${window.CM_BACKUP?'<div class="meta">Carregando…</div>':'<div class="meta">O backup só funciona no site com login.</div>'}</div></div>`}
 function limparCard(){
   return `<div class="card" style="margin-top:18px;border-color:var(--neg,#b42318)" id="cfgLimpar"><div class="card-h"><h2>Apagar informações cadastradas</h2><span class="meta">não dá para desfazer</span></div>
   <div style="padding:16px;display:grid;gap:12px">
-  <div class="meta">Apaga tudo o que foi cadastrado. Cada parte é apagada separadamente: escolha Aluguéis ou Caixa Mensal. O site pede duas confirmações e a senha da sua conta (a mesma do login). <b>Antes de apagar, o app faz sozinho um backup no Firebase — dá para voltar logo acima, em Backup no Firebase → Restaurar.</b></div>
+  <div class="meta">Apaga tudo o que foi cadastrado. Cada parte é apagada separadamente: escolha Aluguéis ou Caixa Mensal. O site pede duas confirmações e a senha da sua conta (a mesma do login). <b>Antes de apagar, o app faz sozinho um backup — dá para voltar logo acima, em Backup → Restaurar.</b></div>
   <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn danger" data-limpar="alugueis">Apagar dados de Aluguéis</button><button class="btn danger" data-limpar="caixa">Apagar dados do Caixa Mensal</button></div></div></div>`}
 function pedirSenha(nomeParte){return new Promise(res=>{let done=false;const fim=v=>{if(!done){done=true;res(v)}};
   const temFb=!!(window.firebase&&firebase.auth&&firebase.auth().currentUser);
@@ -1641,7 +1641,7 @@ async function limparTudo(qual){
   const ok1=await choose('Deletar todas as informações de '+L.nome+'?',L.desc,[{label:'Sim, quero deletar as informações de '+L.nome,value:1,danger:true}]);if(!ok1)return;
   const ok2=await choose('Tem certeza? Isso não pode ser desfeito.','Os dados de '+L.nome+' serão apagados de todos os aparelhos.'+(qual==='alugueis'?' O Caixa Mensal não é afetado.':' Os Aluguéis não são afetados.'),[{label:'Confirmar: apagar '+L.nome,value:1,danger:true}]);if(!ok2)return;
   if(!await pedirSenha(L.nome))return;
-  toast('Fazendo um backup no Firebase antes de apagar…');
+  toast('Fazendo um backup antes de apagar…');
   if(window.CM_BACKUP){try{await window.CM_BACKUP.criar('manual','Antes de apagar '+L.nome)}catch(e){toast('Não consegui fazer o backup antes de apagar. Nada foi apagado.');return}}
   toast('Apagando dados de '+L.nome+'… não feche a página.');
   let n=0,falhas=0;

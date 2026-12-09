@@ -37,7 +37,7 @@ Depois, no Firebase, vá em **Authentication → Configurações → Domínios a
 ### 4. Primeiro acesso
 1. Abra o site, clique em **Criar conta** e use o e-mail da conta mestra.
 2. Confirme o e-mail pelo link que chega (veja o spam) e clique em **Já confirmei**.
-3. Em **Configurações → Backup no Firebase → Cópia em arquivo → Importar arquivo** dá para carregar um backup (.json) com dados antigos.
+3. Em **Configurações → Backup → Cópia em arquivo → Importar arquivo** dá para carregar um backup (.json) com dados antigos.
 
 ### Amigos
 Mande o link do site. A pessoa cria a conta e aparece em **Minha conta → Contas** para você clicar em **Liberar acesso**. Pelo mesmo painel você abre a conta dela para acompanhar.
@@ -45,7 +45,7 @@ Mande o link do site. A pessoa cria a conta e aparece em **Minha conta → Conta
 ## Backup
 Tudo o que é cadastrado fica gravado no Firebase (nada fica guardado só no navegador). Os backups também ficam no Firebase:
 - **Automático:** ao abrir o app, se o último backup automático tiver mais de 1 dia, o app faz outro. Ficam os 15 mais recentes.
-- **Manual:** em **Configurações → Backup no Firebase** (ou **Minha conta**) clique em **Fazer backup agora**. Ficam até você apagar.
+- **Manual:** em **Configurações → Backup** (ou **Minha conta**) clique em **Fazer backup agora**. Ficam até você apagar.
 - **Restaurar:** no mesmo lugar, **Restaurar** traz de volta os registros daquele backup (antes o app faz um backup do estado atual). Apagar dados em Configurações também faz um backup antes.
 - Fotos e vídeos já ficam no Firebase; o backup guarda a lista deles, e eles só são apagados quando nenhum registro nem backup usa mais.
 - Se quiser uma cópia fora do Firebase, em **Cópia em arquivo** dá para baixar o `.json` ou importar um antigo.
@@ -61,7 +61,7 @@ O site está **no ar e em uso**: os dados reais ficam no Firebase, não neste re
 - **Não altere** `config.js` nem `firestore.rules` sem combinar antes (ligação com o Firebase e segurança).
 - Em `shell.js` (login, contas, backup) mude só o necessário.
 - **Nunca** coloque neste repositório (que é público) backups `.json`, senhas ou chaves secretas do Firebase.
-- Antes de mudar algo grande, faça um backup em **Configurações → Backup no Firebase → Fazer backup agora**.
+- Antes de mudar algo grande, faça um backup em **Configurações → Backup → Fazer backup agora**.
 
 **Como o código está organizado (`app.js`)**
 - A parte de cima é o **Caixa Mensal** (receitas, despesas, transferências, meses).

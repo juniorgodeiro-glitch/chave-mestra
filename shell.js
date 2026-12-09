@@ -204,15 +204,15 @@ async function migrarLocal(){
   }
   const tirar=()=>LS_ANTIGOS.forEach(a=>LS.set(a.k,null));
   if(!ops.length){tirar();return}
-  const ok=await choose('Enviar dados deste aparelho para o Firebase?','Encontrei '+ops.length+' registro(s) guardados só neste navegador, que ainda não estão no Firebase. Enviando, eles passam a valer em todos os aparelhos.',[{label:'Enviar para o Firebase',value:1}]);
+  const ok=await choose('Enviar dados deste aparelho para a nuvem?','Encontrei '+ops.length+' registro(s) guardados só neste navegador, que ainda não estão na nuvem. Enviando, eles passam a valer em todos os aparelhos.',[{label:'Enviar para a nuvem',value:1}]);
   if(!ok)return;
   try{for(let i=0;i<ops.length;i+=400){const b=SH.fs.batch();ops.slice(i,i+400).forEach(([c,id,d])=>b.set(base.collection(c).doc(id),d));await b.commit()}
-    tirar();toast(ops.length+' registro(s) enviados para o Firebase.')}
+    tirar();toast(ops.length+' registro(s) enviados para a nuvem.')}
   catch(e){console.error(e);toast('Não foi possível enviar agora ('+(e&&e.code||'erro')+'). Vou perguntar de novo na próxima vez.')}
 }
 /* Aviso de conexão: sem internet as mudanças esperam e vão para o Firebase quando a conexão volta. */
-window.addEventListener('offline',()=>{if(SH.started)toast('Sem internet. O que você mudar será enviado ao Firebase quando a conexão voltar — não feche o site até lá.')});
-window.addEventListener('online',async()=>{if(!SH.started||!SH.fs)return;try{await SH.fs.waitForPendingWrites();toast('Conexão de volta: tudo salvo no Firebase.')}catch(e){}});
+window.addEventListener('offline',()=>{if(SH.started)toast('Sem internet. O que você mudar será salvo quando a conexão voltar — não feche o site até lá.')});
+window.addEventListener('online',async()=>{if(!SH.started||!SH.fs)return;try{await SH.fs.waitForPendingWrites();toast('Conexão de volta: tudo salvo.')}catch(e){}});
 window.addEventListener('beforeunload',e=>{if(SH.started&&!navigator.onLine){e.preventDefault();e.returnValue=''}});
 function abrirApp(){
   const u=SH.user,outro=SH.alvo!==u.uid;
@@ -243,7 +243,7 @@ function contaModal(){
     </div>
     ${u.emailVerified?'':`<div class="meta">Seu e-mail ainda não foi confirmado. <button type="button" class="link" data-a="verif">Reenviar confirmação</button></div>`}
   </div>
-  <h3 style="padding-top:8px">Backups no Firebase</h3>
+  <h3 style="padding-top:8px">Backup</h3>
   <div class="body" data-bkpainel></div>
   ${SH.admin?`<h3 style="padding-top:8px">Contas</h3><p>Libere quem pode usar o app e abra a conta de cada pessoa para acompanhar os aluguéis dela.</p><div class="body" id="contasList"><div class="meta">Carregando…</div></div>`:''}
   <div class="sheet-f"><button class="btn" data-x>Fechar</button></div>`,(el,close)=>{
@@ -333,7 +333,7 @@ async function backupAutomatico(){
 function painelBackup(box,depois){
   if(!box)return;
   const reabrir=()=>{if(depois){depois();contaModal()}else painelBackup(box)};
-  box.innerHTML=`<p class="meta" style="margin:0 0 8px">Tudo o que você cadastra é gravado no Firebase. Além disso, o app guarda sozinho um backup por dia no Firebase (os ${MAX_AUTO} mais recentes) e você pode fazer um agora quando quiser.${SH.alvo!==SH.user.uid?' <b>Conta aberta: '+esc(nomeAlvo())+'.</b>':''}</p>
+  box.innerHTML=`<p class="meta" style="margin:0 0 8px">Tudo o que você cadastra é gravado na nuvem. Além disso, o app guarda sozinho um backup por dia (os ${MAX_AUTO} mais recentes) e você pode fazer um agora quando quiser.${SH.alvo!==SH.user.uid?' <b>Conta aberta: '+esc(nomeAlvo())+'.</b>':''}</p>
     <div class="acts"><button class="btn primary" type="button" data-bk="novo">Fazer backup agora</button></div>
     <div data-bklist style="margin-top:8px"><div class="meta">Carregando backups…</div></div>
     <details style="margin-top:8px"><summary class="meta" style="cursor:pointer">Cópia em arquivo (opcional)</summary>
@@ -341,7 +341,7 @@ function painelBackup(box,depois){
         <button class="btn" type="button" data-bk="exportar">Baixar cópia (.json)</button>
         <label class="btn upl">Importar arquivo<input type="file" accept=".json,application/json" data-bk="importar" aria-label="Importar backup de arquivo"></label>
       </div>
-      <div class="meta">Só se quiser uma cópia fora do Firebase, ou para trazer um backup baixado antes.</div>
+      <div class="meta">Só se quiser uma cópia fora do app, ou para trazer um backup baixado antes.</div>
     </details>`;
   const lista=box.querySelector('[data-bklist]');
   const carregar=async()=>{try{const l=await lerBackups();
@@ -352,10 +352,10 @@ function painelBackup(box,depois){
   }catch(err){lista.innerHTML=`<div class="aerr">Não consegui carregar os backups (${esc(err&&err.code||'erro')}).</div>`}};
   box.onchange=e=>{const f=e.target.closest('[data-bk="importar"]');if(f&&f.files&&f.files[0]){const file=f.files[0];f.value='';if(depois)depois();importar(file).then(()=>{if(!depois)painelBackup(box)})}};
   box.onclick=async e=>{const b=e.target.closest('button[data-bk]');if(!b)return;const a=b.dataset.bk;
-    if(a==='novo'){b.disabled=true;toast('Fazendo backup no Firebase…');try{const r=await criarBackup('manual');toast('Backup salvo no Firebase: '+r.registros+' registros.')}catch(err){console.error(err);toast('Não foi possível fazer o backup ('+(err&&err.code||'erro')+').')}b.disabled=false;carregar()}
+    if(a==='novo'){b.disabled=true;toast('Fazendo backup…');try{const r=await criarBackup('manual');toast('Backup salvo: '+r.registros+' registros.')}catch(err){console.error(err);toast('Não foi possível fazer o backup ('+(err&&err.code||'erro')+').')}b.disabled=false;carregar()}
     else if(a==='exportar'){if(depois)depois();exportar()}
     else if(a==='rest'){if(depois)depois();await restaurarBackup(b.dataset.id);if(!depois)painelBackup(box)}
-    else if(a==='del'){const ok=await choose('Apagar este backup?','Ele sai do Firebase e não dá para recuperar. Os dados atuais não mudam.',[{label:'Apagar backup',value:1,danger:true}]);
+    else if(a==='del'){const ok=await choose('Apagar este backup?','Ele é apagado e não dá para recuperar. Os dados atuais não mudam.',[{label:'Apagar backup',value:1,danger:true}]);
       if(ok){try{await apagarBackup(b.dataset.id);toast('Backup apagado.')}catch(err){toast('Não foi possível apagar ('+(err&&err.code||'erro')+').')}}reabrir()}
   };
   carregar();
