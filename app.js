@@ -1108,9 +1108,28 @@ function ctxOf(c){
       diaVenc:c.diaVenc?String(c.diaVenc):'',indice:c.indice,periodoReajusteExtenso:(n=>n?n+' ('+({6:'seis',12:'doze',18:'dezoito',24:'vinte e quatro',30:'trinta',36:'trinta e seis'}[n]||n)+') meses':'')(perReaj(c)),garantia:c.garantia,caucao:num(c.caucao)?fmt(c.caucao):'',caucaoExtenso:num(c.caucao)?extenso(c.caucao):'',finalidade:c.finalidade||'residenciais',atividade:c.atividade},
     config:{multa:pct(C.config.multa),jurosMes:pct(C.config.jurosMes),empresa:C.config.empresa},hoje:dataExtenso(TODAY)};
 }
+/* Modelos salvos antes das testemunhas (texto próprio em Configurações, sem os campos {{testemunha1.nome}} etc.):
+   coloca nome e CPF das testemunhas escolhidas no contrato na parte de TESTEMUNHAS, qualquer que seja o formato das linhas. */
+const TEST_BLOCO=n=>`_______________________________________\n${n}. {{testemunha${n}.nome}}\nCPF: {{testemunha${n}.doc}}`;
+function testemunhasNoModelo(tpl,cx){
+  if(/\{\{testemunha[12]\./.test(tpl))return tpl;
+  const tem=n=>{const t=cx&&cx['testemunha'+n];return !!(t&&String(t.nome||'').trim())};
+  if(!tem(1)&&!tem(2))return tpl;
+  const bloco=()=>'TESTEMUNHAS:\n\n'+[1,2].map(n=>tem(n)?TEST_BLOCO(n):`_______________________________________\n${n}. ______________________________\nCPF: ________________`).join('\n\n');
+  const linhas=tpl.split('\n');let h=-1;
+  for(let i=linhas.length-1;i>=0;i--){if(/^[\s*_\-–—]*TESTEMUNHA/i.test(linhas[i])){h=i;break}}
+  if(h>=0){
+    /* linhas de assinatura (traços, números, nome, CPF, RG): a parte de testemunhas inteira é trocada */
+    const sig=l=>/^(\d+\s*[.)\-ºª:]?\s*)?([_\-.\s]{3,}|(testemunhas?\s*\d*\s*:?|nome\s*:?|ass(inatura)?\.?\s*:?|cpf(\/cnpj)?\s*(n[ºo°.]*)?\s*:?|rg\s*:?|[_\-.\s]+)+)*$/i.test(l)&&!/[a-z]{4,}.*[a-z]{4,}.*[a-z]{4,}/i.test(l.replace(/testemunhas?|assinatura|nome/ig,''));
+    for(let i=h-1;i>=0;i--){const l=linhas[i].trim();if(!l)continue;if(/^TESTEMUNHA/i.test(l)&&sig(l))h=i;else break}
+    let fim=linhas.length;
+    for(let i=h+1;i<linhas.length;i++){const l=linhas[i].trim();if(!l||sig(l))continue;fim=i;break}
+    const antes=linhas.slice(0,h).join('\n').replace(/\s*$/,''),depois=linhas.slice(fim).join('\n');
+    return antes+'\n\n'+bloco()+(depois.trim()?'\n\n'+depois:'')}
+  return tpl.replace(/\s*$/,'')+'\n\n'+bloco();
+}
 function fillDoc(tpl,cx){
-  /* Modelos salvos antes das testemunhas (linhas "1. ____ CPF: ____"): coloca nome e CPF das testemunhas do contrato. */
-  if(!/\{\{testemunha[12]\./.test(tpl))tpl=tpl.replace(/^[ \t]*([12])[ \t]*[.)\-ºª]?[ \t]*_{5,}[^\n]*$/gm,(m,n)=>{const t=cx['testemunha'+n];return t&&String(t.nome||'').trim()?`_______________________________________\n${n}. {{testemunha${n}.nome}}\nCPF: {{testemunha${n}.doc}}`:m});
+  tpl=testemunhasNoModelo(tpl,cx);
   tpl=tpl.replace(/\{\{#(\w+)\}\}([\s\S]*?)\{\{\/\1\}\}/g,(m,k,inner)=>cx[k]?inner:'');
   const miss=new Set();
   const val=p=>{const v=p.split('.').reduce((o,k)=>o==null?o:o[k],cx);return v==null||v===''?null:String(v)};
