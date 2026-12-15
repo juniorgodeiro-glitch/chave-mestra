@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Chave Mestra</title>
+<title>Chave Mestra e Caixa Mensal</title>
+<meta name="apple-mobile-web-app-title" content="Chave Mestra e Caixa Mensal">
+<meta name="application-name" content="Chave Mestra e Caixa Mensal">
 <meta name="description" content="Gestão de aluguéis e caixa mensal.">
 <meta name="theme-color" content="#1F5F6B">
 <meta name="robots" content="noindex">
@@ -334,7 +336,7 @@ img{max-width:100%}
 .acts{display:flex;flex-wrap:wrap;gap:8px}
 .plist.contas li{flex-wrap:wrap;padding-inline:0}
 .plist.contas .tools{margin-left:auto}
-@media (max-width:640px){.appbar .switch{order:3;width:100%}.appbar .switch button{flex:1}}
+@media (max-width:640px){.appbar .switch{order:3;width:100%}.appbar .switch button{flex:1}.appbar .logo{font-size:18px}}
 </style>
 <style id="fix-datas">
 .fgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
@@ -350,14 +352,14 @@ input[type=date]::-webkit-date-and-time-value,input[type=month]::-webkit-date-an
 
 <div id="auth" class="auth">
   <div class="auth-card">
-    <div class="logo"><svg class="i" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg>Chave Mestra</div>
+    <div class="logo"><svg class="i" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg>Chave Mestra e Caixa Mensal</div>
     <div id="authBody" style="display:grid;gap:14px"><div class="auth-wait" role="status"><span class="spin" aria-hidden="true"></span>Carregando…</div></div>
   </div>
 </div>
 
 <div class="wrap" id="appWrap" hidden>
   <div class="appbar">
-    <div class="logo"><svg class="i" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg>Chave Mestra</div>
+    <div class="logo"><svg class="i" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg>Chave Mestra e Caixa Mensal</div>
     <div class="switch" role="group" aria-label="Escolher área">
       <button data-app="cm" aria-pressed="true">Aluguéis</button>
       <button data-app="caixa" aria-pressed="false">Caixa Mensal</button>
