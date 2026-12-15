@@ -1109,6 +1109,8 @@ function ctxOf(c){
     config:{multa:pct(C.config.multa),jurosMes:pct(C.config.jurosMes),empresa:C.config.empresa},hoje:dataExtenso(TODAY)};
 }
 function fillDoc(tpl,cx){
+  /* Modelos salvos antes das testemunhas (linhas "1. ____ CPF: ____"): coloca nome e CPF das testemunhas do contrato. */
+  if(!/\{\{testemunha[12]\./.test(tpl))tpl=tpl.replace(/^[ \t]*([12])[ \t]*[.)\-ºª]?[ \t]*_{5,}[^\n]*$/gm,(m,n)=>{const t=cx['testemunha'+n];return t&&String(t.nome||'').trim()?`_______________________________________\n${n}. {{testemunha${n}.nome}}\nCPF: {{testemunha${n}.doc}}`:m});
   tpl=tpl.replace(/\{\{#(\w+)\}\}([\s\S]*?)\{\{\/\1\}\}/g,(m,k,inner)=>cx[k]?inner:'');
   const miss=new Set();
   const val=p=>{const v=p.split('.').reduce((o,k)=>o==null?o:o[k],cx);return v==null||v===''?null:String(v)};
