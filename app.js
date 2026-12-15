@@ -578,7 +578,7 @@ const ICON={
 /* ---------- modules ---------- */
 const UF=['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
 const OPT={
-  tipoPessoa:['Locador','Locatário','Inquilino','Fiador'],
+  tipoPessoa:['Locador','Locatário','Inquilino','Fiador','Testemunha'],
   estadoCivil:['Solteiro(a)','Casado(a)','União estável','Divorciado(a)','Separado(a)','Viúvo(a)'],
   tipoImovel:['Casa','Apartamento','Sala comercial','Loja','Prédio comercial','Galpão','Terreno'],
   statusImovel:['Disponível','Alugado','Em manutenção'],
@@ -649,6 +649,8 @@ contratos:{nome:'Contratos',sing:'contrato',novo:'Novo contrato',salvo:'Contrato
   fields:[{t:'sec',l:'Quem e o quê'},{k:'imovel',l:'Imóvel',t:'ref',ref:'imoveis',req:1},{k:'inquilino',l:'Inquilino',t:'ref',ref:'pessoas',filter:p=>p.tipo==='Inquilino'||p.tipo==='Locatário',req:1},
     {k:'locador',l:'Locador',t:'ref',ref:'pessoas',filter:p=>p.tipo==='Locador',hint:'Vem do cadastro do imóvel.'},
     {k:'fiador',l:'Fiador',t:'ref',ref:'pessoas',filter:p=>p.tipo==='Fiador'},
+    {k:'testemunha1',l:'Testemunha 1',t:'ref',ref:'pessoas',filter:p=>p.tipo==='Testemunha',hint:'Cadastre em Pessoas com o tipo Testemunha. Sai no contrato, na linha de assinatura.'},
+    {k:'testemunha2',l:'Testemunha 2',t:'ref',ref:'pessoas',filter:p=>p.tipo==='Testemunha'},
     {t:'calc'},
     {t:'sec',l:'Condições'},{k:'numero',l:'Número do contrato',t:'text'},{k:'status',l:'Situação',t:'sel',opt:OPT.statusContrato},
     {k:'inicio',l:'Início',t:'date',req:1},{k:'prazo',l:'Prazo (meses)',t:'num'},
@@ -663,7 +665,7 @@ contratos:{nome:'Contratos',sing:'contrato',novo:'Novo contrato',salvo:'Contrato
     if(k==='finalidade')set('modelo',v.finalidade==='comerciais'?'1':'0');
     if(k==='modelo'&&(v.modelo==='0'||v.modelo==='1'))set('finalidade',v.modelo==='1'?'comerciais':'residenciais');
   },
-  calc:v=>`<div class="pcards">${imovelCard(get('imoveis',v.imovel))}${pessoaCard('Inquilino',get('pessoas',v.inquilino),NEED)}${pessoaCard('Locador',get('pessoas',v.locador),NEED)}${v.fiador?pessoaCard('Fiador',get('pessoas',v.fiador),NEED):''}</div><div class="meta">Esses dados vêm dos cadastros de Pessoas e Imóveis e entram no contrato. Para corrigir, edite o cadastro.</div>`,
+  calc:v=>`<div class="pcards">${imovelCard(get('imoveis',v.imovel))}${pessoaCard('Inquilino',get('pessoas',v.inquilino),NEED)}${pessoaCard('Locador',get('pessoas',v.locador),NEED)}${v.fiador?pessoaCard('Fiador',get('pessoas',v.fiador),NEED):''}${v.testemunha1?pessoaCard('Testemunha 1',get('pessoas',v.testemunha1),[['doc','CPF/CNPJ']]):''}${v.testemunha2?pessoaCard('Testemunha 2',get('pessoas',v.testemunha2),[['doc','CPF/CNPJ']]):''}</div><div class="meta">Esses dados vêm dos cadastros de Pessoas e Imóveis e entram no contrato. Para corrigir, edite o cadastro.</div>`,
   prep:v=>{if(v.modelo==null||v.modelo==='')v.modelo=String(mdlOf(v));if(v.periodoReajuste==null||v.periodoReajuste==='')v.periodoReajuste='12';return v},
   beforeSave:o=>{if(!o.fim&&o.inicio&&num(o.prazo)>0)o.fim=addDays(addMon(o.inicio,num(o.prazo)),-1);if(!o.locador){const i=get('imoveis',o.imovel);if(i&&i.locador)o.locador=i.locador}return o},
   afterSave:async o=>{const i=get('imoveis',o.imovel);if(i&&o.status==='Ativo'&&i.status!=='Alugado'){const {id,...raw}=i;await put('imoveis',id,{...raw,status:'Alugado'})}},
@@ -896,9 +898,13 @@ FIADOR(A): {{fiador.nome}}
 {{/fiador}}
 TESTEMUNHAS:
 
-1. ______________________________  CPF: ________________
+_______________________________________
+1. {{testemunha1.nome}}
+CPF: {{testemunha1.doc}}
 
-2. ______________________________  CPF: ________________`;
+_______________________________________
+2. {{testemunha2.nome}}
+CPF: {{testemunha2.doc}}`;
 const MODELO_COM=`CONTRATO DE LOCAÇÃO DE IMÓVEL COMERCIAL Nº {{contrato.numero}}
 
 LOCADOR(A): {{locador.nome}}, {{locador.nacionalidade}}, {{locador.estadoCivil}}, {{locador.profissao}}, portador(a) do RG nº {{locador.rg}}, inscrito(a) no CPF/CNPJ sob o nº {{locador.doc}}, com endereço em {{locador.endereco}}.
@@ -988,9 +994,13 @@ FIADOR(A): {{fiador.nome}}
 {{/fiador}}
 TESTEMUNHAS:
 
-1. ______________________________  CPF: ________________
+_______________________________________
+1. {{testemunha1.nome}}
+CPF: {{testemunha1.doc}}
 
-2. ______________________________  CPF: ________________`;
+_______________________________________
+2. {{testemunha2.nome}}
+CPF: {{testemunha2.doc}}`;
 const MODELO_TEMP=`CONTRATO DE LOCAÇÃO POR TEMPORADA Nº {{contrato.numero}}
 
 LOCADOR(A): {{locador.nome}}, {{locador.nacionalidade}}, {{locador.estadoCivil}}, {{locador.profissao}}, portador(a) do RG nº {{locador.rg}}, inscrito(a) no CPF/CNPJ sob o nº {{locador.doc}}, residente e domiciliado(a) em {{locador.endereco}}.
@@ -1059,15 +1069,20 @@ CPF/CNPJ: {{inquilino.doc}}
 
 TESTEMUNHAS:
 
-1. ______________________________  CPF: ________________
+_______________________________________
+1. {{testemunha1.nome}}
+CPF: {{testemunha1.doc}}
 
-2. ______________________________  CPF: ________________`;
+_______________________________________
+2. {{testemunha2.nome}}
+CPF: {{testemunha2.doc}}`;
 const MODELOS_DEF=[{nome:'Residencial',texto:MODELO},{nome:'Comercial',texto:MODELO_COM},{nome:'Temporada',texto:MODELO_TEMP}];
 const mdl=i=>{const s=(C.config.modelos||[])[i]||{};return {nome:s.nome||MODELOS_DEF[i].nome,texto:s.texto||(i===0&&C.config.modelo)||MODELOS_DEF[i].texto}};
 const mdlOf=c=>{const m=parseInt(c.modelo,10);return m>=0&&m<3?m:(c.finalidade==='comerciais'?1:0)};
 const CAMPOS=[['locador.nome','nome do locador'],['locador.doc','CPF/CNPJ do locador'],['locador.rg','RG do locador'],['locador.dataNasc','nascimento do locador'],['locador.nacionalidade','nacionalidade do locador'],['locador.estadoCivil','estado civil do locador'],['locador.profissao','profissão do locador'],['locador.endereco','endereço do locador'],
   ['inquilino.nome','nome do inquilino'],['inquilino.doc','CPF/CNPJ do inquilino'],['inquilino.rg','RG do inquilino'],['inquilino.rgExpedicao','expedição do RG do inquilino'],['inquilino.dataNasc','nascimento do inquilino'],['inquilino.nomeMae','mãe do inquilino'],['inquilino.nacionalidade','nacionalidade do inquilino'],['inquilino.estadoCivil','estado civil do inquilino'],['inquilino.profissao','profissão do inquilino'],['inquilino.endereco','endereço do inquilino'],
   ['fiador.nome','nome do fiador'],['fiador.doc','CPF/CNPJ do fiador'],['fiador.endereco','endereço do fiador'],
+  ['testemunha1.nome','nome da testemunha 1'],['testemunha1.doc','CPF da testemunha 1'],['testemunha2.nome','nome da testemunha 2'],['testemunha2.doc','CPF da testemunha 2'],
   ['imovel.endereco','endereço do imóvel'],['imovel.descricao','descrição do imóvel'],['imovel.tipo','tipo do imóvel'],['imovel.cidade','cidade do imóvel'],
   ['contrato.numero','número do contrato'],['contrato.inicio','data de início'],['contrato.fim','data de término'],['contrato.prazo','prazo em meses'],['contrato.aluguel','valor do aluguel'],['contrato.aluguelExtenso','aluguel por extenso'],
   ['contrato.diaVenc','dia do vencimento'],['contrato.indice','índice de reajuste'],['contrato.periodoReajusteExtenso','período do reajuste'],['contrato.garantia','garantia'],['contrato.caucao','valor da caução'],['contrato.finalidade','finalidade'],['contrato.atividade','ramo de atividade'],
@@ -1085,8 +1100,9 @@ function extenso(v){v=Math.round(num(v)*100)/100;const r=Math.floor(v),c=Math.ro
   if(c)s+=(s?' e ':'')+a999(c)+(c===1?' centavo':' centavos');return s||'zero reais'}
 function ctxOf(c){
   const P=p=>p?{nome:p.nome,nacionalidade:p.nacionalidade,estadoCivil:p.estadoCivil,profissao:p.profissao,doc:p.doc,rg:[p.rg,p.rgOrgao].filter(Boolean).join(' '),rgExpedicao:p.rgExpedicao?fd(p.rgExpedicao):'',dataNasc:p.dataNasc?fd(p.dataNasc):'',nomeMae:p.nomeMae,endereco:endereco(p),email:p.email,telefone:p.telefone}:null;
+  const TS=p=>({nome:(p&&p.nome)||' ',doc:(p&&p.doc)||'________________'});
   const IM=get('imoveis',c.imovel);
-  return {locador:P(get('pessoas',c.locador)),inquilino:P(get('pessoas',c.inquilino)),fiador:P(get('pessoas',c.fiador)),caucao:num(c.caucao)>0?true:null,
+  return {locador:P(get('pessoas',c.locador)),inquilino:P(get('pessoas',c.inquilino)),fiador:P(get('pessoas',c.fiador)),testemunha1:TS(get('pessoas',c.testemunha1)),testemunha2:TS(get('pessoas',c.testemunha2)),caucao:num(c.caucao)>0?true:null,
     imovel:IM?{endereco:endereco(IM),descricao:IM.descricao,tipo:IM.tipo,codigo:IM.codigo,cidade:IM.cidade}:{},
     contrato:{numero:c.numero,inicio:c.inicio?fd(c.inicio):'',fim:c.fim?fd(c.fim):'',prazo:c.prazo?String(c.prazo):'',aluguel:c.aluguel?fmt(c.aluguel):'',aluguelExtenso:c.aluguel?extenso(c.aluguel):'',
       diaVenc:c.diaVenc?String(c.diaVenc):'',indice:c.indice,periodoReajusteExtenso:(n=>n?n+' ('+({6:'seis',12:'doze',18:'dezoito',24:'vinte e quatro',30:'trinta',36:'trinta e seis'}[n]||n)+') meses':'')(perReaj(c)),garantia:c.garantia,caucao:num(c.caucao)?fmt(c.caucao):'',caucaoExtenso:num(c.caucao)?extenso(c.caucao):'',finalidade:c.finalidade||'residenciais',atividade:c.atividade},
@@ -1227,7 +1243,7 @@ function pcMatch(r){const d=(r.doc||'').replace(/\D/g,'');const ps=rows('pessoas
   return (d&&ps.find(p=>(p.doc||'').replace(/\D/g,'')===d))||(r.nome&&ps.find(p=>normN(p.nome)===normN(r.nome)))||null}
 function pcDestOpts(r){const cur=r.destino!==undefined?r.destino:((pcMatch(r)||{}).id||'');
   const ps=rows('pessoas').sort((a,b)=>(a.tipo||'').localeCompare(b.tipo||'')||(a.nome||'').localeCompare(b.nome||''));
-  return `<option value="">+ Criar nova pessoa</option>`+OPT.tipoPessoa.map(t=>{const g=ps.filter(p=>p.tipo===t);return g.length?`<optgroup label="${t}s já cadastrados">${g.map(p=>`<option value="${esc(p.id)}" ${p.id===cur?'selected':''}>${esc(p.nome)}${p.doc?' · '+esc(p.doc):''}</option>`).join('')}</optgroup>`:''}).join('')}
+  return `<option value="">+ Criar nova pessoa</option>`+OPT.tipoPessoa.map(t=>{const g=ps.filter(p=>p.tipo===t);return g.length?`<optgroup label="${t}s já ${t==='Testemunha'?'cadastradas':'cadastrados'}">${g.map(p=>`<option value="${esc(p.id)}" ${p.id===cur?'selected':''}>${esc(p.nome)}${p.doc?' · '+esc(p.doc):''}</option>`).join('')}</optgroup>`:''}).join('')}
 async function transferirPc(id){
   const r=get('precad',id);if(!r)return;const sel=$('#pct-'+id);const tipo=sel?sel.value:(r.tipo||'Inquilino');
   const {id:_,recebidoEm,interesse,destino:_d,...dados}=r;dados.tipo=tipo;
@@ -1552,7 +1568,7 @@ const W_DEF=['k_recibos','k_recebido','k_areceber','k_atraso','k_despesas','k_re
 const WIDGETS=[
  {id:'k_recibos',g:'Recibos',l:'Recibos emitidos no mês',k:1,f:()=>{const m=rows('recibos').filter(r=>(r.data||'').slice(0,7)===CUR);return ['Recibos do mês',m.length,`total ${fmt(sum(m,'valor'))} · ${rows('recibos').length} no arquivo`]}},
  {id:'p_recibos',g:'Recibos',l:'Últimos recibos emitidos',f:()=>{const l=rows('recibos').sort(MODS.recibos.sort).slice(0,6);return ['Últimos recibos',rows('recibos').length,LI(l,r=>`<li><div><b>Nº ${p4(r.numero)} · ${esc(nome('pessoas',r.inquilino))}</b><div class="meta">${esc(nome('imoveis',r.imovel))} · ${fd(r.data)} · ${esc(r.referente||fm(r.competencia))}</div></div><span style="display:inline-flex;gap:8px;align-items:center"><span class="num">${fmt(r.valor)}</span><button class="icon-btn" data-recprint="${esc(r.id)}" title="Imprimir recibo" aria-label="Imprimir recibo">${ICON.print}</button></span></li>`,'Nenhum recibo emitido ainda. Eles aparecem quando um aluguel é marcado como pago.')]}},
- {id:'k_pessoas',g:'Pessoas',l:'Total de pessoas (locadores, inquilinos, fiadores)',k:1,f:()=>{const p=rows('pessoas'),n=t=>p.filter(x=>x.tipo===t).length;return ['Pessoas',p.length,`${n('Locador')} locadores · ${n('Locatário')} locatários · ${n('Inquilino')} inquilinos · ${n('Fiador')} fiadores`]}},
+ {id:'k_pessoas',g:'Pessoas',l:'Total de pessoas (locadores, inquilinos, fiadores, testemunhas)',k:1,f:()=>{const p=rows('pessoas'),n=t=>p.filter(x=>x.tipo===t).length;return ['Pessoas',p.length,`${n('Locador')} locadores · ${n('Locatário')} locatários · ${n('Inquilino')} inquilinos · ${n('Fiador')} fiadores · ${n('Testemunha')} testemunhas`]}},
  {id:'p_inquilinos',g:'Pessoas',l:'Lista de inquilinos com contato',f:()=>{const ids=new Set(rows('contratos').filter(c=>c.status==='Ativo').map(c=>c.inquilino));const l=rows('pessoas').filter(p=>ids.has(p.id)).sort(MODS.pessoas.sort);
    return ['Inquilinos ativos',l.length,LI(l,p=>`<li><div><b>${esc(p.nome)}</b><div class="meta">${esc(p.telefone||'')}${p.email?' · '+esc(p.email):''}</div></div><span class="meta">${esc(p.profissao||'')}</span></li>`,'Nenhum inquilino com contrato ativo.')]}},
  {id:'k_imoveis',g:'Imóveis',l:'Total de imóveis',k:1,f:()=>{const im=rows('imoveis');return ['Imóveis',im.length,`${im.filter(i=>i.status==='Alugado').length} alugados · ${im.filter(i=>i.status==='Disponível').length} disponíveis`]}},
