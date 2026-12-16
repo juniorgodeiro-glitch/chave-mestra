@@ -1129,12 +1129,13 @@ function testemunhasNoModelo(tpl,cx){
   return tpl.replace(/\s*$/,'')+'\n\n'+bloco();
 }
 function fillDoc(tpl,cx){
+  tpl=String(tpl||'').replace(/\r\n?/g,'\n').replace(/^[ \t]+$/gm,'');
   tpl=testemunhasNoModelo(tpl,cx);
   tpl=tpl.replace(/\{\{#(\w+)\}\}([\s\S]*?)\{\{\/\1\}\}/g,(m,k,inner)=>cx[k]?inner:'');
   const miss=new Set();
   const val=p=>{const v=p.split('.').reduce((o,k)=>o==null?o:o[k],cx);return v==null||v===''?null:String(v)};
-  const text=tpl.replace(/\{\{([\w.]+)\}\}/g,(m,p)=>{const v=val(p);if(v==null){miss.add(LBL[p]||p);return '['+(LBL[p]||p)+']'}return v});
-  const html=tpl.split(/\n{2,}/).map(par=>{const t=par.trim();if(!t)return '';
+  const text=tpl.replace(/\{\{([\w.]+)\}\}/g,(m,p)=>{const v=val(p);if(v==null){miss.add(LBL[p]||p);return '['+(LBL[p]||p)+']'}return v}).replace(/\n{2,}/g,(m,o,all)=>/^_{5,}/.test(all.slice(o+m.length))?'\n\n':'\n');
+  const html=tpl.split(/\n{2,}/).map(par=>{const t=par.trim().replace(/\n{2,}/g,'\n');if(!t)return '';
     const inner=esc(t).replace(/\{\{([\w.]+)\}\}/g,(m,p)=>{const v=val(p);return v==null?`<mark>[${esc(LBL[p]||p)}]</mark>`:`<span class="fill">${esc(v)}</span>`}).replace(/\n/g,'<br>');
     const cls=/^CONTRATO DE/.test(t)?'h':/^CLÁUSULA/.test(t)?'cl':/^_{5,}/.test(t)?'sig':'';
     return `<p${cls?` class="${cls}"`:''}>${inner}</p>`}).join('');
