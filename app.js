@@ -606,7 +606,7 @@ const pessoaCard=(t,p,need)=>{if(!p)return `<div class="pcard"><span class="lbl"
   <div class="meta">CPF/CNPJ ${esc(p.doc||'—')}${p.rg?' · RG '+esc(p.rg):''}</div><div class="meta">${esc(endereco(p)||'Endereço não cadastrado')}</div>
   ${falta.length?`<div class="meta warnt">Falta: ${esc(falta.join(', '))}</div>`:''}</div>`};
 const imovelCard=(i,t)=>i?`<div class="pcard im">${i.foto?`<img src="${blob(i.foto)}" alt="" data-zoom>`:''}<div><span class="lbl">${t||'Imóvel'}</span><b>${esc([i.tipo,i.codigo].filter(Boolean).join(' · '))}</b><div class="meta">${esc(endereco(i)||'Endereço não cadastrado')}</div><div class="meta">${esc(i.descricao||'Sem descrição')}</div></div></div>`:`<div class="pcard"><span class="lbl">${t||'Imóvel'}</span><div class="meta">Não selecionado</div></div>`;
-const alugaDe=id=>id?rows('contratos').filter(c=>c.status==='Ativo'&&c.inquilino===id).map(c=>{const i=get('imoveis',c.imovel);return {c,n:i&&i.codigo||nome('imoveis',c.imovel)}}).sort((a,b)=>a.n.localeCompare(b.n)):[];
+const alugaDe=id=>id?rows('contratos').filter(c=>c.status==='Ativo'&&c.inquilino===id).map(c=>{const i=get('imoveis',c.imovel);return {c,n:i&&i.codigo||'sem código'}}).sort((a,b)=>a.n.localeCompare(b.n)):[];
 const NEED=[['nacionalidade','nacionalidade'],['estadoCivil','estado civil'],['profissao','profissão'],['doc','CPF/CNPJ'],['endereco','endereço']];
 
 const MODS={
