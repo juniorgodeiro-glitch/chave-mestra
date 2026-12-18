@@ -606,6 +606,7 @@ const pessoaCard=(t,p,need)=>{if(!p)return `<div class="pcard"><span class="lbl"
   <div class="meta">CPF/CNPJ ${esc(p.doc||'—')}${p.rg?' · RG '+esc(p.rg):''}</div><div class="meta">${esc(endereco(p)||'Endereço não cadastrado')}</div>
   ${falta.length?`<div class="meta warnt">Falta: ${esc(falta.join(', '))}</div>`:''}</div>`};
 const imovelCard=(i,t)=>i?`<div class="pcard im">${i.foto?`<img src="${blob(i.foto)}" alt="" data-zoom>`:''}<div><span class="lbl">${t||'Imóvel'}</span><b>${esc([i.tipo,i.codigo].filter(Boolean).join(' · '))}</b><div class="meta">${esc(endereco(i)||'Endereço não cadastrado')}</div><div class="meta">${esc(i.descricao||'Sem descrição')}</div></div></div>`:`<div class="pcard"><span class="lbl">${t||'Imóvel'}</span><div class="meta">Não selecionado</div></div>`;
+const alugaDe=id=>id?rows('contratos').filter(c=>c.status==='Ativo'&&c.inquilino===id).map(c=>({c,n:nome('imoveis',c.imovel)})).sort((a,b)=>a.n.localeCompare(b.n)):[];
 const NEED=[['nacionalidade','nacionalidade'],['estadoCivil','estado civil'],['profissao','profissão'],['doc','CPF/CNPJ'],['endereco','endereço']];
 
 const MODS={
@@ -627,6 +628,7 @@ pessoas:{nome:'Pessoas',sing:'pessoa',novo:'Nova pessoa',salvo:'Pessoa salva.',t
     {k:'antArq',l:'Certidão de antecedentes (print, foto ou PDF)',t:'photo',pdf:1},
     {t:'sec',l:'Documento de identidade (fotos)'},{k:'docFrente',l:'Foto da identidade — FRENTE',t:'photo'},{k:'docVerso',l:'Foto da identidade — VERSO',t:'photo'},{t:'sec',l:'Outros'},{k:'banco',l:'Dados para repasse (banco / PIX)',t:'text',full:1},{k:'obs',l:'Observações',t:'area',full:1}],
   cols:[['Nome',r=>`<b>${esc(r.nome)}</b><div class="meta">${esc([r.profissao,r.estadoCivil].filter(Boolean).join(' · '))}</div>`],['Tipo',r=>B(r.tipo)],
+    ['Imóvel alugado',r=>alugaDe(r.id).map(x=>`<b>${esc(x.n)}</b>`+(x.c.numero?`<div class="meta">Contrato nº ${esc(x.c.numero)}</div>`:'')).join('<div style="height:6px"></div>')],
     ['Documento',r=>`<b>${esc(maskDoc(r.doc)||'—')}</b>`+(r.rg?`<div class="meta"><b>RG ${esc(r.rg)}${r.rgOrgao?' · '+esc(r.rgOrgao):''}</b>${r.rgExpedicao?' · exp. '+fd(r.rgExpedicao):''}</div>`:'')+(consBadges(r)?`<div class="cats">${consBadges(r)}</div>`:'')+(r.docFrente||r.docVerso?`<button class="btn sm" style="margin-top:4px" data-verdocs="${esc(r.id)}">${ICON.cam} fotos do RG</button>`:'')],['Contato',r=>esc(r.telefone||'—')+(r.email?`<div class="meta">${esc(r.email)}</div>`:'')],
     ['Endereço',r=>`<span class="meta">${esc(endereco(r)||'—')}</span>`]]},
 imoveis:{nome:'Imóveis',sing:'imóvel',novo:'Novo imóvel',salvo:'Imóvel salvo.',title:r=>(r.codigo?r.codigo+' · ':'')+([r.logradouro,r.numero].filter(Boolean).join(', ')||r.endereco||'Sem endereço'),
@@ -796,6 +798,7 @@ estoque:{nome:'Estoque de materiais',sing:'item',novo:'Novo item',salvo:'Item sa
 };
 MODS.precad={...MODS.pessoas,nome:'Pré-cadastros',sing:'pré-cadastro',novo:'Novo pré-cadastro',salvo:'Salvo no pré-cadastro.',
   fields:MODS.pessoas.fields.map(f=>f.k==='tipo'?{...f,l:'Classificação (quando for para Pessoas)'}:f),
+  cols:MODS.pessoas.cols.filter(c=>c[0]!=='Imóvel alugado'),
   defaults:()=>({tipo:'Inquilino',recebidoEm:TODAY}),afterSave:async()=>{C.npResp=''}};
 const NAV=[['painel','Painel'],['novapessoa','Nova pessoa (WhatsApp)'],['pessoas'],['imoveis'],['contratos'],['vistorias'],['financeiro','Financeiro'],['recibos'],['manutencao'],['estoque'],['relatorios','Planilhas'],['config','Configurações']];
 const compOk=k=>(!C.fAno||String(k||'').slice(0,4)===C.fAno)&&(!C.fMes||String(k||'').slice(5,7)===C.fMes);
@@ -1850,8 +1853,8 @@ const REL={
       ['Taxa de administração de '+fm(CUR),sum(mes,'taxaAdm')],['Lucro previsto nos próximos 12 meses',tot.reduce((s,t)=>s+t.r+t.rp-t.d,0)],['Chamados de manutenção em aberto',rows('manutencao').filter(m=>m.status!=='Concluído').length]]));
     xlSheet(wb,'Imóveis','Imóveis',geradoEm(),[{h:'Código',k:'codigo',w:10},{h:'Tipo',k:'tipo',w:14},{h:'Endereço',k:'end',w:44},{h:'Locador',k:'loc',w:26},{h:'Aluguel',k:'aluguel',t:'money'},{h:'Condomínio',k:'condominio',t:'money'},{h:'IPTU',k:'iptu',t:'money'},{h:'Situação',k:'status',w:14},{h:'Quartos',k:'quartos',t:'num',w:9},{h:'Área (m²)',k:'area',t:'num',w:10},{h:'Descrição',k:'descricao',w:50}],
       im.sort(MODS.imoveis.sort).map(i=>({...i,end:endereco(i),loc:nome('pessoas',i.locador)})));
-    xlSheet(wb,'Pessoas','Pessoas',geradoEm(),[{h:'Nome',k:'nome',w:30},{h:'Tipo',k:'tipo',w:11},{h:'CPF/CNPJ',k:'doc',w:18},{h:'RG',k:'rg',w:14},{h:'Órgão emissor',k:'rgOrgao',w:12},{h:'Expedição RG',k:'rgExpedicao',t:'date'},{h:'Nascimento',k:'dataNasc',t:'date'},{h:'Nome da mãe',k:'nomeMae',w:28},{h:'Estado civil',k:'estadoCivil',w:14},{h:'Profissão',k:'profissao',w:18},{h:'Telefone',k:'telefone',w:16},{h:'E-mail',k:'email',w:26},{h:'Endereço',k:'end',w:44}],
-      rows('pessoas').sort(MODS.pessoas.sort).map(p=>({...p,end:endereco(p)})));
+    xlSheet(wb,'Pessoas','Pessoas',geradoEm(),[{h:'Nome',k:'nome',w:30},{h:'Tipo',k:'tipo',w:11},{h:'Imóvel alugado',k:'alug',w:30},{h:'CPF/CNPJ',k:'doc',w:18},{h:'RG',k:'rg',w:14},{h:'Órgão emissor',k:'rgOrgao',w:12},{h:'Expedição RG',k:'rgExpedicao',t:'date'},{h:'Nascimento',k:'dataNasc',t:'date'},{h:'Nome da mãe',k:'nomeMae',w:28},{h:'Estado civil',k:'estadoCivil',w:14},{h:'Profissão',k:'profissao',w:18},{h:'Telefone',k:'telefone',w:16},{h:'E-mail',k:'email',w:26},{h:'Endereço',k:'end',w:44}],
+      rows('pessoas').sort(MODS.pessoas.sort).map(p=>({...p,end:endereco(p),alug:alugaDe(p.id).map(x=>x.n).join('; ')})));
     xlSheet(wb,'Contratos','Contratos',geradoEm(),[{h:'Nº',k:'numero',w:10},{h:'Imóvel',k:'im',w:30},{h:'Inquilino',k:'inq',w:26},{h:'Locador',k:'loc',w:26},{h:'Início',k:'inicio',t:'date'},{h:'Término',k:'fim',t:'date'},{h:'Aluguel',k:'aluguel',t:'money'},{h:'Índice',k:'indice',w:9},{h:'Próx. reajuste',k:'prox',t:'date'},{h:'Garantia',k:'garantia',w:16},{h:'Situação',k:'status',w:11}],
       ct.sort(MODS.contratos.sort).map(c=>({...c,im:nome('imoveis',c.imovel),inq:nome('pessoas',c.inquilino),loc:nome('pessoas',c.locador),prox:proxReaj(c)})));
     xlSheet(wb,'Recebimentos','Recebimentos de aluguel',geradoEm(),COLS_REC,fin.sort(MODS.financeiro.sort).map(recRow));
