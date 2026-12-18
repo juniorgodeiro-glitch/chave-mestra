@@ -606,6 +606,9 @@ const pessoaCard=(t,p,need)=>{if(!p)return `<div class="pcard"><span class="lbl"
   <div class="meta">CPF/CNPJ ${esc(p.doc||'—')}${p.rg?' · RG '+esc(p.rg):''}</div><div class="meta">${esc(endereco(p)||'Endereço não cadastrado')}</div>
   ${falta.length?`<div class="meta warnt">Falta: ${esc(falta.join(', '))}</div>`:''}</div>`};
 const imovelCard=(i,t)=>i?`<div class="pcard im">${i.foto?`<img src="${blob(i.foto)}" alt="" data-zoom>`:''}<div><span class="lbl">${t||'Imóvel'}</span><b>${esc([i.tipo,i.codigo].filter(Boolean).join(' · '))}</b><div class="meta">${esc(endereco(i)||'Endereço não cadastrado')}</div><div class="meta">${esc(i.descricao||'Sem descrição')}</div></div></div>`:`<div class="pcard"><span class="lbl">${t||'Imóvel'}</span><div class="meta">Não selecionado</div></div>`;
+const SUFX=/^(j[uú]nior|jr\.?|filho|filha|neto|neta|sobrinho|sobrinha|segundo|terceiro)$/i;
+const nomeCurto=n=>{const w=String(n||'').trim().split(/\s+/).filter(Boolean);if(w.length<3)return w.join(' ');
+  let k=w.length-1;if(SUFX.test(w[k])&&k>1&&!/^(d[aeo]s?|e)$/i.test(w[k-1]))return w[0]+' '+w[k-1]+' '+w[k];return w[0]+' '+w[k]};
 const alugaDe=id=>id?rows('contratos').filter(c=>c.status==='Ativo'&&c.inquilino===id).map(c=>{const i=get('imoveis',c.imovel);return {c,n:i&&i.codigo||'sem código'}}).sort((a,b)=>a.n.localeCompare(b.n)):[];
 const NEED=[['nacionalidade','nacionalidade'],['estadoCivil','estado civil'],['profissao','profissão'],['doc','CPF/CNPJ'],['endereco','endereço']];
 
@@ -627,8 +630,8 @@ pessoas:{nome:'Pessoas',sing:'pessoa',novo:'Nova pessoa',salvo:'Pessoa salva.',t
     {k:'antOrgao',l:'Órgão da certidão',t:'text',ph:'Polícia Federal, TJ, SSP…'},
     {k:'antArq',l:'Certidão de antecedentes (print, foto ou PDF)',t:'photo',pdf:1},
     {t:'sec',l:'Documento de identidade (fotos)'},{k:'docFrente',l:'Foto da identidade — FRENTE',t:'photo'},{k:'docVerso',l:'Foto da identidade — VERSO',t:'photo'},{t:'sec',l:'Outros'},{k:'banco',l:'Dados para repasse (banco / PIX)',t:'text',full:1},{k:'obs',l:'Observações',t:'area',full:1}],
-  cols:[['Nome',r=>`<b>${esc(r.nome)}</b><div class="meta">${esc([r.profissao,r.estadoCivil].filter(Boolean).join(' · '))}</div>`],['Tipo',r=>B(r.tipo)],
-    ['Imóvel alugado',r=>alugaDe(r.id).map(x=>`<b>${esc(x.n)}</b>`).join('<br>')],
+  cols:[['Nome',r=>`<b title="${esc(r.nome)}">${esc(nomeCurto(r.nome))}</b><div class="meta">${esc([r.profissao,r.estadoCivil].filter(Boolean).join(' · '))}</div>`],['Tipo',r=>B(r.tipo)],
+    ['Imóvel alugado',r=>alugaDe(r.id).map(x=>`<b style="white-space:nowrap">${esc(x.n)}</b>`).join('<br>')],
     ['Documento',r=>`<b>${esc(maskDoc(r.doc)||'—')}</b>`+(r.rg?`<div class="meta"><b>RG ${esc(r.rg)}${r.rgOrgao?' · '+esc(r.rgOrgao):''}</b>${r.rgExpedicao?' · exp. '+fd(r.rgExpedicao):''}</div>`:'')+(consBadges(r)?`<div class="cats">${consBadges(r)}</div>`:'')+(r.docFrente||r.docVerso?`<button class="btn sm" style="margin-top:4px" data-verdocs="${esc(r.id)}">${ICON.cam} fotos do RG</button>`:'')],['Contato',r=>esc(r.telefone||'—')+(r.email?`<div class="meta">${esc(r.email)}</div>`:'')],
     ['Endereço',r=>`<span class="meta">${esc(endereco(r)||'—')}</span>`]]},
 imoveis:{nome:'Imóveis',sing:'imóvel',novo:'Novo imóvel',salvo:'Imóvel salvo.',title:r=>(r.codigo?r.codigo+' · ':'')+([r.logradouro,r.numero].filter(Boolean).join(', ')||r.endereco||'Sem endereço'),
