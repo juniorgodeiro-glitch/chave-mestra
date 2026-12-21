@@ -1134,6 +1134,8 @@ function testemunhasNoModelo(tpl,cx){
     return antes+'\n\n'+bloco()+(depois.trim()?'\n\n'+depois:'')}
   return tpl.replace(/\s*$/,'')+'\n\n'+bloco();
 }
+/* Nomes que saem em negrito no contrato. */
+const NEGRITO=new Set(['locador.nome','inquilino.nome']);
 function fillDoc(tpl,cx){
   tpl=String(tpl||'').replace(/\r\n?/g,'\n').replace(/^[ \t]+$/gm,'');
   tpl=testemunhasNoModelo(tpl,cx);
@@ -1142,7 +1144,7 @@ function fillDoc(tpl,cx){
   const val=p=>{const v=p.split('.').reduce((o,k)=>o==null?o:o[k],cx);return v==null||v===''?null:String(v)};
   const text=tpl.replace(/\{\{([\w.]+)\}\}/g,(m,p)=>{const v=val(p);if(v==null){miss.add(LBL[p]||p);return '['+(LBL[p]||p)+']'}return v}).replace(/\n{2,}/g,(m,o,all)=>/^_{5,}/.test(all.slice(o+m.length))?'\n\n':'\n');
   const html=tpl.split(/\n{2,}/).map(par=>{const t=par.trim().replace(/\n{2,}/g,'\n');if(!t)return '';
-    const inner=esc(t).replace(/\{\{([\w.]+)\}\}/g,(m,p)=>{const v=val(p);return v==null?`<mark>[${esc(LBL[p]||p)}]</mark>`:`<span class="fill">${esc(v)}</span>`}).replace(/\n/g,'<br>');
+    const inner=esc(t).replace(/\{\{([\w.]+)\}\}/g,(m,p)=>{const v=val(p);return v==null?`<mark>[${esc(LBL[p]||p)}]</mark>`:(NEGRITO.has(p)?`<b class="fill">${esc(v)}</b>`:`<span class="fill">${esc(v)}</span>`)}).replace(/\n/g,'<br>');
     const cls=/^CONTRATO DE/.test(t)?'h':/^CLÁUSULA/.test(t)?'cl':/^_{5,}/.test(t)?'sig':'';
     return `<p${cls?` class="${cls}"`:''}>${inner}</p>`}).join('');
   return {text,html,miss:[...miss]};
