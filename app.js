@@ -651,7 +651,7 @@ imoveis:{nome:'Imóveis',sing:'imóvel',novo:'Novo imóvel',salvo:'Imóvel salvo
 contratos:{nome:'Contratos',sing:'contrato',novo:'Novo contrato',salvo:'Contrato salvo.',title:r=>'Nº '+(r.numero||'s/n')+' · '+nome('imoveis',r.imovel),
   defaults:()=>({status:'Ativo',prazo:30,diaVenc:10,indice:'IGP-M',periodoReajuste:'12',garantia:'Fiador',finalidade:'residenciais',modelo:'0',inicio:TODAY}),
   sort:(a,b)=>(a.status==='Ativo'?0:1)-(b.status==='Ativo'?0:1)||String(a.numero||'').localeCompare(String(b.numero||'')),
-  fields:[{t:'sec',l:'Quem e o quê'},{k:'imovel',l:'Imóvel',t:'ref',ref:'imoveis',req:1},{k:'inquilino',l:'Inquilino',t:'ref',ref:'pessoas',filter:p=>p.tipo==='Inquilino'||p.tipo==='Locatário',req:1},
+  fields:[{t:'sec',l:'Quem e o quê'},{k:'imovel',l:'Imóvel',t:'ref',ref:'imoveis',req:1},{k:'enderecoObjeto',l:'Endereço do imóvel (objeto da locação)',t:'text',full:1,hint:'Vem do cadastro do imóvel ao escolher o imóvel. Pode ajustar aqui: é este endereço que sai no contrato.'},{k:'inquilino',l:'Inquilino',t:'ref',ref:'pessoas',filter:p=>p.tipo==='Inquilino'||p.tipo==='Locatário',req:1},
     {k:'locador',l:'Locador',t:'ref',ref:'pessoas',filter:p=>p.tipo==='Locador',hint:'Vem do cadastro do imóvel.'},
     {k:'fiador',l:'Fiador',t:'ref',ref:'pessoas',filter:p=>p.tipo==='Fiador'},
     {k:'testemunha1',l:'Testemunha 1',t:'ref',ref:'pessoas',filter:p=>p.tipo==='Testemunha',hint:'Cadastre em Pessoas com o tipo Testemunha. Sai no contrato, na linha de assinatura.'},
@@ -665,14 +665,14 @@ contratos:{nome:'Contratos',sing:'contrato',novo:'Novo contrato',salvo:'Contrato
     {k:'modelo',l:'Modelo de contrato',t:'sel',opt:()=>[0,1,2].map(i=>[String(i),'Modelo '+(i+1)+' · '+mdl(i).nome]),hint:'Escolha qual texto usar ao gerar o contrato.'},{k:'finalidade',l:'Finalidade',t:'sel',opt:OPT.finalidade},{k:'atividade',l:'Ramo de atividade (comercial)',t:'text',ph:'Ex.: loja de roupas'},{k:'ultimoReajuste',l:'Último reajuste',t:'date',hint:'Vazio = nunca reajustado.'},
     {k:'obs',l:'Observações e histórico de reajustes',t:'area',full:1}],
   onChange:(k,v,set)=>{
-    if(k==='imovel'){const i=get('imoveis',v.imovel);if(i){if(i.locador)set('locador',i.locador);if(i.aluguel)set('aluguel',i.aluguel)}}
+    if(k==='imovel'){const i=get('imoveis',v.imovel);if(i){set('enderecoObjeto',endereco(i));if(i.locador)set('locador',i.locador);if(i.aluguel)set('aluguel',i.aluguel)}}
     if((k==='inicio'||k==='prazo')&&v.inicio&&num(v.prazo)>0)set('fim',addDays(addMon(v.inicio,num(v.prazo)),-1));
     if(k==='finalidade')set('modelo',v.finalidade==='comerciais'?'1':'0');
     if(k==='modelo'&&(v.modelo==='0'||v.modelo==='1'))set('finalidade',v.modelo==='1'?'comerciais':'residenciais');
   },
   calc:v=>`<div class="pcards">${imovelCard(get('imoveis',v.imovel))}${pessoaCard('Inquilino',get('pessoas',v.inquilino),NEED)}${pessoaCard('Locador',get('pessoas',v.locador),NEED)}${v.fiador?pessoaCard('Fiador',get('pessoas',v.fiador),NEED):''}${v.testemunha1?pessoaCard('Testemunha 1',get('pessoas',v.testemunha1),[['doc','CPF/CNPJ']]):''}${v.testemunha2?pessoaCard('Testemunha 2',get('pessoas',v.testemunha2),[['doc','CPF/CNPJ']]):''}</div><div class="meta">Esses dados vêm dos cadastros de Pessoas e Imóveis e entram no contrato. Para corrigir, edite o cadastro.</div>`,
-  prep:v=>{if(v.modelo==null||v.modelo==='')v.modelo=String(mdlOf(v));if(v.periodoReajuste==null||v.periodoReajuste==='')v.periodoReajuste='12';return v},
-  beforeSave:o=>{if(!o.fim&&o.inicio&&num(o.prazo)>0)o.fim=addDays(addMon(o.inicio,num(o.prazo)),-1);if(!o.locador){const i=get('imoveis',o.imovel);if(i&&i.locador)o.locador=i.locador}return o},
+  prep:v=>{if(v.modelo==null||v.modelo==='')v.modelo=String(mdlOf(v));if(!v.enderecoObjeto&&v.imovel)v.enderecoObjeto=endereco(get('imoveis',v.imovel));if(v.periodoReajuste==null||v.periodoReajuste==='')v.periodoReajuste='12';return v},
+  beforeSave:o=>{{const i=get('imoveis',o.imovel),e=String(o.enderecoObjeto||'').trim();if(!e||(i&&e===endereco(i)))delete o.enderecoObjeto;else o.enderecoObjeto=e}if(!o.fim&&o.inicio&&num(o.prazo)>0)o.fim=addDays(addMon(o.inicio,num(o.prazo)),-1);if(!o.locador){const i=get('imoveis',o.imovel);if(i&&i.locador)o.locador=i.locador}return o},
   afterSave:async(o,cid,old)=>{const i=get('imoveis',o.imovel);if(i&&o.status==='Ativo'&&i.status!=='Alugado'){const {id,...raw}=i;await put('imoveis',id,{...raw,status:'Alugado'})}
     /* contrato encerrado ou trocado de imóvel: o imóvel que ficou sem contrato ativo volta a Disponível */
     for(const iid of new Set([o.status!=='Ativo'&&o.imovel,old&&old.imovel!==o.imovel&&old.imovel].filter(Boolean))){const x=get('imoveis',iid);
@@ -1112,7 +1112,7 @@ function ctxOf(c){
   const TS=p=>({nome:(p&&p.nome)||' ',doc:(p&&p.doc)||'________________'});
   const IM=get('imoveis',c.imovel);
   return {locador:P(get('pessoas',c.locador)),inquilino:P(get('pessoas',c.inquilino)),fiador:P(get('pessoas',c.fiador)),testemunha1:TS(get('pessoas',c.testemunha1)),testemunha2:TS(get('pessoas',c.testemunha2)),caucao:num(c.caucao)>0?true:null,
-    imovel:IM?{endereco:endereco(IM),descricao:IM.descricao,tipo:IM.tipo,codigo:IM.codigo,cidade:IM.cidade}:{},
+    imovel:IM?{endereco:(c.enderecoObjeto||'').trim()||endereco(IM),descricao:IM.descricao,tipo:IM.tipo,codigo:IM.codigo,cidade:IM.cidade}:{},
     contrato:{numero:c.numero,inicio:c.inicio?fd(c.inicio):'',fim:c.fim?fd(c.fim):'',prazo:c.prazo?String(c.prazo):'',aluguel:c.aluguel?fmt(c.aluguel):'',aluguelExtenso:c.aluguel?extenso(c.aluguel):'',
       diaVenc:c.diaVenc?String(c.diaVenc):'',indice:c.indice,periodoReajusteExtenso:(n=>n?n+' ('+({6:'seis',12:'doze',18:'dezoito',24:'vinte e quatro',30:'trinta',36:'trinta e seis'}[n]||n)+') meses':'')(perReaj(c)),garantia:c.garantia,caucao:num(c.caucao)?fmt(c.caucao):'',caucaoExtenso:num(c.caucao)?extenso(c.caucao):'',finalidade:c.finalidade||'residenciais',atividade:c.atividade},
     config:{multa:pct(C.config.multa),jurosMes:pct(C.config.jurosMes),empresa:C.config.empresa},hoje:dataExtenso(TODAY)};
@@ -1137,6 +1137,8 @@ function testemunhasNoModelo(tpl,cx){
     return antes+'\n\n'+bloco()+(depois.trim()?'\n\n'+depois:'')}
   return tpl.replace(/\s*$/,'')+'\n\n'+bloco();
 }
+/* Nomes que saem em negrito no contrato. */
+const NEGRITO=new Set(['locador.nome','inquilino.nome']);
 function fillDoc(tpl,cx){
   tpl=String(tpl||'').replace(/\r\n?/g,'\n').replace(/^[ \t]+$/gm,'');
   tpl=testemunhasNoModelo(tpl,cx);
@@ -1145,7 +1147,7 @@ function fillDoc(tpl,cx){
   const val=p=>{const v=p.split('.').reduce((o,k)=>o==null?o:o[k],cx);return v==null||v===''?null:String(v)};
   const text=tpl.replace(/\{\{([\w.]+)\}\}/g,(m,p)=>{const v=val(p);if(v==null){miss.add(LBL[p]||p);return '['+(LBL[p]||p)+']'}return v}).replace(/\n{2,}/g,(m,o,all)=>/^_{5,}/.test(all.slice(o+m.length))?'\n\n':'\n');
   const html=tpl.split(/\n{2,}/).map(par=>{const t=par.trim().replace(/\n{2,}/g,'\n');if(!t)return '';
-    const inner=esc(t).replace(/\{\{([\w.]+)\}\}/g,(m,p)=>{const v=val(p);return v==null?`<mark>[${esc(LBL[p]||p)}]</mark>`:`<span class="fill">${esc(v)}</span>`}).replace(/\n/g,'<br>');
+    const inner=esc(t).replace(/\{\{([\w.]+)\}\}/g,(m,p)=>{const v=val(p);return v==null?`<mark>[${esc(LBL[p]||p)}]</mark>`:(NEGRITO.has(p)?`<b class="fill">${esc(v)}</b>`:`<span class="fill">${esc(v)}</span>`)}).replace(/\n/g,'<br>');
     const cls=/^CONTRATO DE/.test(t)?'h':/^CLÁUSULA/.test(t)?'cl':/^_{5,}/.test(t)?'sig':'';
     return `<p${cls?` class="${cls}"`:''}>${inner}</p>`}).join('');
   return {text,html,miss:[...miss]};
