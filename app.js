@@ -1147,7 +1147,7 @@ function fillDoc(tpl,cx){
   const val=p=>{const v=p.split('.').reduce((o,k)=>o==null?o:o[k],cx);return v==null||v===''?null:String(v)};
   const text=tpl.replace(/\{\{([\w.]+)\}\}/g,(m,p)=>{const v=val(p);if(v==null){miss.add(LBL[p]||p);return '['+(LBL[p]||p)+']'}return v}).replace(/\n{2,}/g,(m,o,all)=>/^_{5,}/.test(all.slice(o+m.length))?'\n\n':'\n');
   const html=tpl.split(/\n{2,}/).map(par=>{const t=par.trim().replace(/\n{2,}/g,'\n');if(!t)return '';
-    const inner=esc(t).replace(/\{\{([\w.]+)\}\}/g,(m,p)=>{const v=val(p);return v==null?`<mark>[${esc(LBL[p]||p)}]</mark>`:(NEGRITO.has(p)?`<b class="fill">${esc(v)}</b>`:`<span class="fill">${esc(v)}</span>`)}).replace(/\n/g,'<br>');
+    const inner=esc(t).replace(/(?<![A-Za-zÀ-ú])(LOCAT[ÁA]RI[OA]S?|LOCADOR(?:A|ES|AS)?)(\((?:A|AS|ES)\))?(?![A-Za-zÀ-ú])/g,'<b>$&</b>').replace(/\{\{([\w.]+)\}\}/g,(m,p)=>{const v=val(p);return v==null?`<mark>[${esc(LBL[p]||p)}]</mark>`:(NEGRITO.has(p)?`<b class="fill">${esc(v)}</b>`:`<span class="fill">${esc(v)}</span>`)}).replace(/\n/g,'<br>');
     const cls=/^CONTRATO DE/.test(t)?'h':/^CLÁUSULA/.test(t)?'cl':/^_{5,}/.test(t)?'sig':'';
     return `<p${cls?` class="${cls}"`:''}>${inner}</p>`}).join('');
   return {text,html,miss:[...miss]};
