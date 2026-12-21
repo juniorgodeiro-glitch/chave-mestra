@@ -590,7 +590,7 @@ const OPT={
   estado:['Ótimo','Bom','Regular','Ruim'],
   simnao:['Não','Sim'],
   statusFin:['Pendente','Pago'],
-  catDesp:['IPTU','Condomínio','Seguro','Taxas e tarifas','Reforma','Comissão','Jurídico','Outros'],
+  catDesp:['IPTU','Condomínio','CAERN (água)','COSERN (energia)','Seguro','Taxas e tarifas','Reforma','Comissão','Jurídico','Outros'],
   catManut:['Hidráulica','Elétrica','Pintura','Portas e janelas','Fechaduras','Telhado','Estrutural / alvenaria','Piso e revestimento','Marcenaria','Vidraçaria','Ar-condicionado','Gás','Limpeza','Jardinagem','Outros'],
   prioridade:['Baixa','Média','Alta','Urgente'],
   pagoPor:['Locador','Inquilino','Administradora'],
