@@ -673,7 +673,10 @@ contratos:{nome:'Contratos',sing:'contrato',novo:'Novo contrato',salvo:'Contrato
   calc:v=>`<div class="pcards">${imovelCard(get('imoveis',v.imovel))}${pessoaCard('Inquilino',get('pessoas',v.inquilino),NEED)}${pessoaCard('Locador',get('pessoas',v.locador),NEED)}${v.fiador?pessoaCard('Fiador',get('pessoas',v.fiador),NEED):''}${v.testemunha1?pessoaCard('Testemunha 1',get('pessoas',v.testemunha1),[['doc','CPF/CNPJ']]):''}${v.testemunha2?pessoaCard('Testemunha 2',get('pessoas',v.testemunha2),[['doc','CPF/CNPJ']]):''}</div><div class="meta">Esses dados vêm dos cadastros de Pessoas e Imóveis e entram no contrato. Para corrigir, edite o cadastro.</div>`,
   prep:v=>{if(v.modelo==null||v.modelo==='')v.modelo=String(mdlOf(v));if(v.periodoReajuste==null||v.periodoReajuste==='')v.periodoReajuste='12';return v},
   beforeSave:o=>{if(!o.fim&&o.inicio&&num(o.prazo)>0)o.fim=addDays(addMon(o.inicio,num(o.prazo)),-1);if(!o.locador){const i=get('imoveis',o.imovel);if(i&&i.locador)o.locador=i.locador}return o},
-  afterSave:async o=>{const i=get('imoveis',o.imovel);if(i&&o.status==='Ativo'&&i.status!=='Alugado'){const {id,...raw}=i;await put('imoveis',id,{...raw,status:'Alugado'})}},
+  afterSave:async(o,cid,old)=>{const i=get('imoveis',o.imovel);if(i&&o.status==='Ativo'&&i.status!=='Alugado'){const {id,...raw}=i;await put('imoveis',id,{...raw,status:'Alugado'})}
+    /* contrato encerrado ou trocado de imóvel: o imóvel que ficou sem contrato ativo volta a Disponível */
+    for(const iid of new Set([o.status!=='Ativo'&&o.imovel,old&&old.imovel!==o.imovel&&old.imovel].filter(Boolean))){const x=get('imoveis',iid);
+      if(x&&x.status==='Alugado'&&!rows('contratos').some(c=>c.status==='Ativo'&&c.imovel===iid)){const {id,...raw}=x;await put('imoveis',id,{...raw,status:'Disponível'})}}},
   cols:[['Contrato',r=>`<b>Nº ${esc(r.numero||'s/n')}</b><div class="meta">${esc(nome('imoveis',r.imovel))}</div>`],
     ['Inquilino',r=>esc(nome('pessoas',r.inquilino))+`<div class="meta">Locador: ${esc(nome('pessoas',r.locador))}</div>`],
     ['Aluguel',M$('aluguel'),1],
@@ -1431,7 +1434,7 @@ function openForm(c,row,pre){
     const ok=async doc=>{if(busy){el.querySelector('#cmerr').textContent='Aguarde terminar o envio dos arquivos.';return}
       let o=readFields(el,M.fields);const err=checkFields(o,M.fields);if(err){el.querySelector('#cmerr').textContent=err;return}
       const base=row?{...C.data[c][row.id]}:{};M.fields.forEach(f=>f.k&&delete base[f.k]);o={...base,...o};if(M.beforeSave)o=M.beforeSave(o);
-      const id=row?row.id:uid();close();await put(c,id,o);if(M.afterSave)await M.afterSave(o,id);toast(M.salvo);if(doc)gerarDoc(id)};
+      const id=row?row.id:uid();close();await put(c,id,o);if(M.afterSave)await M.afterSave(o,id,row);toast(M.salvo);if(doc)gerarDoc(id)};
     el.querySelector('[data-ok]').onclick=()=>ok(false);const od=el.querySelector('[data-okdoc]');if(od)od.onclick=()=>ok(true);
     form.addEventListener('submit',e=>{e.preventDefault();ok(false)});
   });
@@ -1728,7 +1731,7 @@ function renderConfig(){
   <div class="meta">Os modelos padrão (residencial, comercial e temporada) são bases gerais conforme a Lei do Inquilinato. Vale revisar com um advogado antes de usar.</div></div></div>${backupCard()}${limparCard()}`;
   $('#cmMain').querySelectorAll('[data-limpar]').forEach(b=>b.onclick=()=>limparTudo(b.dataset.limpar));
   if(window.CM_BACKUP){const bx=$('#cfgBackupBox');if(bx)window.CM_BACKUP.painel(bx)}
-  $('#cfgf').addEventListener('submit',async e=>{e.preventDefault();const o=readFields($('#cfgf'),CFGF,'cfg-');const err=checkFields(o,CFGF);if(err){$('#cfgerr').textContent=err;return}await put('config','geral',{...C.config,...o});toast('Configurações salvas.')});
+  $('#cfgf').addEventListener('submit',async e=>{e.preventDefault();const o=readFields($('#cfgf'),CFGF,'cfg-');const err=checkFields(o,CFGF);if(err){$('#cfgerr').textContent=err;return}const base={...C.config};CFGF.forEach(f=>f.k&&delete base[f.k]);await put('config','geral',{...base,...o});toast('Configurações salvas.')});
   const pnSet=ids=>$('#cmMain').querySelectorAll('[data-pn]').forEach(b=>b.checked=ids.includes(b.dataset.pn));
   $('#pnAll').onclick=()=>pnSet(WIDGETS.map(w=>w.id));$('#pnDef').onclick=()=>pnSet(W_DEF);
   $('#pnSave').onclick=async()=>{const ids=[...$('#cmMain').querySelectorAll('[data-pn]:checked')].map(b=>b.dataset.pn);await put('config','geral',{...C.config,painel:ids,painelRec:1});C.mod='painel';try{localStorage.setItem(LSK+'-mod','painel')}catch(e){};document.activeElement&&document.activeElement.blur&&document.activeElement.blur();render();window.scrollTo(0,0);toast('Painel atualizado.')};
