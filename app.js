@@ -1147,7 +1147,7 @@ function fillDoc(tpl,cx){
   const val=p=>{const v=p.split('.').reduce((o,k)=>o==null?o:o[k],cx);return v==null||v===''?null:String(v)};
   const text=tpl.replace(/\{\{([\w.]+)\}\}/g,(m,p)=>{const v=val(p);if(v==null){miss.add(LBL[p]||p);return '['+(LBL[p]||p)+']'}return v}).replace(/\n{2,}/g,(m,o,all)=>/^_{5,}/.test(all.slice(o+m.length))?'\n\n':'\n');
   const html=tpl.split(/\n{2,}/).map(par=>{const t=par.trim().replace(/\n{2,}/g,'\n');if(!t)return '';
-    const inner=esc(t).replace(/\{\{([\w.]+)\}\}/g,(m,p)=>{const v=val(p);return v==null?`<mark>[${esc(LBL[p]||p)}]</mark>`:(NEGRITO.has(p)?`<b class="fill">${esc(v)}</b>`:`<span class="fill">${esc(v)}</span>`)}).replace(/\n/g,'<br>');
+    const inner=esc(t).replace(/(?<![A-Za-zÀ-ú])(LOCAT[ÁA]RI[OA]S?|LOCADOR(?:A|ES|AS)?)(\((?:A|AS|ES)\))?(?![A-Za-zÀ-ú])/g,'<b>$&</b>').replace(/\{\{([\w.]+)\}\}/g,(m,p)=>{const v=val(p);return v==null?`<mark>[${esc(LBL[p]||p)}]</mark>`:(NEGRITO.has(p)?`<b class="fill">${esc(v)}</b>`:`<span class="fill">${esc(v)}</span>`)}).replace(/\n/g,'<br>');
     const cls=/^CONTRATO DE/.test(t)?'h':/^CLÁUSULA/.test(t)?'cl':/^_{5,}/.test(t)?'sig':'';
     return `<p${cls?` class="${cls}"`:''}>${inner}</p>`}).join('');
   return {text,html,miss:[...miss]};
@@ -1174,9 +1174,10 @@ function gerarDoc(id,mi){
   ${testBox(c)}
   ${miss.length?`<p class="warnbox">Faltam ${miss.length} dado(s), marcados em amarelo: ${esc(miss.join(', '))}. Complete em Pessoas, Imóveis ou no próprio contrato e gere de novo.</p>`:'<p>Todos os campos foram preenchidos com os cadastros.</p>'}
   <div class="body"><div class="doc" id="docv">${html}</div></div>
-  <div class="sheet-f"><button class="btn" data-x>Fechar</button><button class="btn" data-copy>Copiar texto</button><label class="meta" style="display:inline-flex;align-items:center;gap:6px">Letra <select data-fonte aria-label="Tamanho da letra do contrato">${fonteOpts()}</select></label><button class="btn" data-prev>${ICON.print} Pré-visualizar impressão (PDF)</button>${C.downloads?'<button class="btn primary" data-dl>Baixar contrato (.html)</button>':''}</div>`,(el,close)=>{
+  <div class="sheet-f"><button class="btn" data-x>Fechar</button><button class="btn" data-cedit>Editar contrato</button><button class="btn" data-copy>Copiar texto</button><label class="meta" style="display:inline-flex;align-items:center;gap:6px">Letra <select data-fonte aria-label="Tamanho da letra do contrato">${fonteOpts()}</select></label><button class="btn" data-prev>${ICON.print} Pré-visualizar impressão (PDF)</button>${C.downloads?'<button class="btn primary" data-dl>Baixar contrato (.html)</button>':''}</div>`,(el,close)=>{
     el.querySelector('[data-x]').onclick=close;
     el.querySelectorAll('[data-mdl]').forEach(b=>b.onclick=()=>{close();gerarDoc(id,+b.dataset.mdl)});
+    el.querySelector('[data-cedit]').onclick=()=>{const r=get('contratos',id);if(!r)return;close();openForm('contratos',{...r,id},null,true)};
     const ts=el.querySelector('[data-tsave]');if(ts)ts.onclick=async()=>{const t1=el.querySelector('#gdT1').value,t2=el.querySelector('#gdT2').value;const {id:_,...raw}=get('contratos',id);raw.testemunha1=t1||'';raw.testemunha2=t2||'';if(!t1)delete raw.testemunha1;if(!t2)delete raw.testemunha2;close();await put('contratos',id,raw);toast('Testemunhas salvas no contrato.');gerarDoc(id,mi)};
     el.querySelector('[data-copy]').onclick=async()=>{try{await navigator.clipboard.writeText(text);toast('Texto copiado. Cole no Word ou no Google Docs.')}catch(e){const r=document.createRange();r.selectNodeContents(el.querySelector('#docv'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Texto selecionado. Use Ctrl+C / Cmd+C para copiar.')}};
     const dl=el.querySelector('[data-dl]');const pv=el.querySelector('[data-prev]');const fsel=el.querySelector('[data-fonte]');if(fsel)fsel.onchange=()=>salvaFonte(fsel.value);if(pv)pv.onclick=()=>abrirPrevia(paginaContrato(html,fname));
@@ -1412,11 +1413,11 @@ function checkFields(o,fields){
   const bad=fields.filter(f=>(f.t==='money'||f.t==='num')&&o[f.k]!=null&&!isFinite(o[f.k])).map(f=>f.l);if(bad.length)return 'Valor inválido em: '+bad.join(', ')+'. Use números como 1.250,00.';
   return '';
 }
-function openForm(c,row,pre){
+function openForm(c,row,pre,voltaDoc){
   const M=MODS[c],editing=!!row;let v=row?{...row}:{...(M.defaults?M.defaults():{}),...(pre||{})};if(M.prep)v=M.prep(v);
   modal(`<div class="wide"></div><h3>${editing?'Editar '+M.sing:M.novo}</h3>
   <form id="cmform" novalidate><div class="fgrid">${M.fields.map(f=>fieldHtml(f,v[f.k])).join('')}</div><div class="meta" id="cmerr" style="color:var(--neg);margin-top:10px"></div></form>
-  <div class="sheet-f">${editing?'<button class="btn danger" data-del style="margin-right:auto">Excluir</button>':''}<button class="btn" data-x>Cancelar</button>${c==='contratos'?'<button class="btn" data-okdoc>Salvar e gerar contrato</button>':''}<button class="btn primary" data-ok>${editing?'Salvar':'Cadastrar'}</button></div>`,(el,close)=>{
+  <div class="sheet-f">${editing?'<button class="btn danger" data-del style="margin-right:auto">Excluir</button>':''}<button class="btn" data-x>Cancelar</button>${c==='contratos'&&!voltaDoc?`<button class="btn" data-okdoc>${editing?'Atualizar e gerar contrato':'Salvar e gerar contrato'}</button>`:''}<button class="btn primary" data-ok>${c==='contratos'&&editing?(voltaDoc?'Atualizar e ver contrato':'Atualizar contrato'):editing?'Salvar':'Cadastrar'}</button></div>`,(el,close)=>{
     const form=el.querySelector('#cmform');let busy=0;
     el._media={};M.fields.filter(f=>f.t==='photo'||f.t==='media').forEach(f=>{const cur=v[f.k];el._media[f.k]=f.t==='photo'?(cur?[{id:cur,tipo:v[f.k+'Tipo']||'image',nome:v[f.k+'Nome']}]:[]):(Array.isArray(cur)?cur.slice():[]);drawMedia(el,f)});
     const set=(k,val)=>{const f=M.fields.find(x=>x.k===k),e=el.querySelector('#cmf-'+k);if(!e||val==null)return;e.value=f&&f.t==='money'?num(val).toFixed(2).replace('.',','):val};
@@ -1437,7 +1438,7 @@ function openForm(c,row,pre){
       let o=readFields(el,M.fields);const err=checkFields(o,M.fields);if(err){el.querySelector('#cmerr').textContent=err;return}
       const base=row?{...C.data[c][row.id]}:{};M.fields.forEach(f=>f.k&&delete base[f.k]);o={...base,...o};if(M.beforeSave)o=M.beforeSave(o);
       const id=row?row.id:uid();close();await put(c,id,o);if(M.afterSave)await M.afterSave(o,id,row);toast(M.salvo);if(doc)gerarDoc(id)};
-    el.querySelector('[data-ok]').onclick=()=>ok(false);const od=el.querySelector('[data-okdoc]');if(od)od.onclick=()=>ok(true);
+    el.querySelector('[data-ok]').onclick=()=>ok(!!voltaDoc);const od=el.querySelector('[data-okdoc]');if(od)od.onclick=()=>ok(true);
     form.addEventListener('submit',e=>{e.preventDefault();ok(false)});
   });
 }
